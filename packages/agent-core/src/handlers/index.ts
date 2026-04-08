@@ -1,0 +1,10 @@
+export { register, type RegisterOutput } from './register.js';
+export { getIdentity, type IdentityOutput } from './identity.js';
+export { getReputation, type ReputationOutput } from './reputation.js';
+export { authenticate, type AuthenticateOutput } from './authenticate.js';
+export { getTrustPath, type TrustPathOutput } from './trustPath.js';
+export { getGraph, type GraphOutput } from './graph.js';
+export { sign, type SignOutput } from './sign.js';
+export { sendTx, type SendTxOutput } from './sendTx.js';
+export { getLifecycle, type LifecycleOutput } from './lifecycle.js';
+export { interact, type InteractOutput } from './interact.js';

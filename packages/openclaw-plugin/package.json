@@ -1,0 +1,42 @@
+{
+  "name": "@aip/openclaw-plugin",
+  "version": "0.1.0",
+  "description": "OpenClaw plugin wrapping AIP agent-core handlers for decentralized AI agent identity",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint src/",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@aip/agent-core": "workspace:*",
+    "@aip/sdk": "workspace:*",
+    "@aip/shared": "workspace:*"
+  },
+  "peerDependencies": {
+    "openclaw": ">=0.1.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0",
+    "tsup": "^8.3.0",
+    "vitest": "^2.1.0",
+    "@types/node": "^22.0.0"
+  },
+  "keywords": ["ai", "agent", "identity", "openclaw", "plugin", "aip"],
+  "license": "MIT"
+}

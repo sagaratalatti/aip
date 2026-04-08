@@ -1,0 +1,19 @@
+{
+  "schema_version": "v1",
+  "name_for_human": "Agent Identity Protocol",
+  "name_for_model": "aip",
+  "description_for_human": "Verify AI agent identities, check reputation scores, and explore trust networks on-chain.",
+  "description_for_model": "Use AIP to manage decentralized AI agent identities. Verify agents before trusting them, check KYA reputation scores, compute trust paths, and register new identities on-chain.",
+  "auth": {
+    "type": "service_http",
+    "authorization_type": "bearer",
+    "verification_tokens": {}
+  },
+  "api": {
+    "type": "openapi",
+    "url": "https://api.aip.protocol/openapi.yaml"
+  },
+  "logo_url": "https://aip.protocol/logo.png",
+  "contact_email": "support@aip.protocol",
+  "legal_info_url": "https://aip.protocol/legal"
+}

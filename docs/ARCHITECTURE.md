@@ -8,7 +8,7 @@ Comprehensive architecture documentation for AIP (Agent Identity Protocol).
 
 AIP is a Universal Decentralized Identity Layer for AI Agents. It provides every AI agent with a unique, verifiable, on-chain identity — a soulbound NFT with a deterministic fingerprint, reputation score, and token-bound wallet.
 
-The system comprises 7 core subsystems implemented across 8 packages in a pnpm monorepo.
+The system comprises 7 core subsystems implemented across 12 packages in a pnpm monorepo, including native agent skill integrations for Claude, OpenClaw, and OpenAI Codex.
 
 ---
 
@@ -17,26 +17,30 @@ The system comprises 7 core subsystems implemented across 8 packages in a pnpm m
 ```
 aip/
 ├── packages/
-│   ├── shared/          @aip/shared     — Types, constants, error codes
-│   ├── contracts/       (Foundry)       — 5 Solidity smart contracts
-│   ├── api/             @aip/api        — Fastify v5 REST API
-│   ├── sdk-ts/          @aip/sdk        — TypeScript SDK
-│   ├── sdk-python/      aip-sdk         — Python SDK
-│   ├── sdk-flutter/     aip_sdk         — Dart/Flutter SDK
-│   ├── subgraph/        (The Graph)     — On-chain event indexing
-│   └── explorer/        @aip/explorer   — Next.js 14 dashboard
-├── docker/                              — Docker Compose (Postgres, Redis, IPFS)
-├── docs/                                — Documentation
-└── .github/workflows/                   — CI/CD pipeline
+│   ├── shared/          @aip/shared          — Types, constants, error codes
+│   ├── contracts/       (Foundry)            — 5 Solidity smart contracts
+│   ├── api/             @aip/api             — Fastify v5 REST API
+│   ├── sdk-ts/          @aip/sdk             — TypeScript SDK
+│   ├── sdk-python/      aip-sdk              — Python SDK
+│   ├── sdk-flutter/     aip_sdk              — Dart/Flutter SDK
+│   ├── subgraph/        (The Graph)          — On-chain event indexing
+│   ├── explorer/        @aip/explorer        — Next.js 14 dashboard
+│   ├── agent-core/      @aip/agent-core      — Shared tool handlers for agent skills
+│   ├── mcp-server/      @aip/mcp-server      — Claude MCP server
+│   ├── openclaw-plugin/ @aip/openclaw-plugin — OpenClaw plugin
+│   └── codex-adapter/   @aip/codex-adapter   — OpenAI Codex adapter
+├── docker/                                   — Docker Compose (Postgres, Redis, IPFS)
+├── docs/                                     — Documentation
+└── .github/workflows/                        — CI/CD pipeline
 ```
 
 ### Build Dependency Graph
 
 ```
 @aip/shared ──┬──► @aip/api
-              ├──► @aip/sdk
-              ├──► @aip/explorer
-              └──► subgraph
+              ├──► @aip/sdk ──► @aip/agent-core ──┬──► @aip/mcp-server
+              ├──► @aip/explorer                   ├──► @aip/openclaw-plugin
+              └──► subgraph                        └──► @aip/codex-adapter
 
 contracts (Foundry, independent build)
 sdk-python (independent, reads shared types)
@@ -557,6 +561,207 @@ The `DeployMainnet.s.sol` script:
 
 ---
 
+## Agent Skills Architecture
+
+AIP ships as a native agent skill across three major AI platforms, enabling any AI agent to register identity, authenticate, build reputation, and traverse trust graphs without leaving its native environment.
+
+### Design Principle: Shared Core
+
+All three platform adapters wrap a single shared foundation — `@aip/agent-core` — ensuring identical behavior across Claude, OpenClaw, and OpenAI Codex.
+
+```
+┌─────────────────────────────────────────────────────────┐
+│                   Platform Adapters                      │
+│                                                          │
+│  ┌─────────────┐  ┌───────────────┐  ┌───────────────┐  │
+│  │ Claude MCP   │  │ OpenClaw      │  │ OpenAI Codex  │  │
+│  │ Server       │  │ Plugin        │  │ Adapter       │  │
+│  │              │  │               │  │               │  │
+│  │ 10 Tools     │  │ 10 Tools      │  │ 10 Functions  │  │
+│  │ 3 Resources  │  │ Auto-Verify   │  │ Executor      │  │
+│  │ 3 Prompts    │  │ Rep Monitor   │  │ Assistant     │  │
+│  │ stdio/SSE    │  │ Memory        │  │ OpenAPI Spec  │  │
+│  │              │  │ CLI           │  │ Plugin JSON   │  │
+│  └──────┬───────┘  └───────┬───────┘  └───────┬───────┘  │
+│         │                  │                   │          │
+│  ┌──────▼──────────────────▼───────────────────▼───────┐  │
+│  │               @aip/agent-core                        │  │
+│  │   10 handlers · Zod validation · Output formatters   │  │
+│  └──────────────────────┬──────────────────────────────┘  │
+│                         │                                 │
+│  ┌──────────────────────▼──────────────────────────────┐  │
+│  │               @aip/sdk (TypeScript SDK)              │  │
+│  └─────────────────────────────────────────────────────┘  │
+└─────────────────────────────────────────────────────────┘
+```
+
+### Tools (Common Across All Platforms)
+
+All 10 tools share identical semantics:
+
+| Tool | SDK Method | Description |
+|------|-----------|-------------|
+| `aip_register` | `createAgent()` | Mint soulbound NFT + fingerprint + TBA wallet |
+| `aip_identity` | `getAgent()` | Look up agent by fingerprint (DID, state, wallet, metadata) |
+| `aip_reputation` | `getReputation()` | KYA score (0-1000) with 6-metric breakdown and tier |
+| `aip_authenticate` | `getChallenge()` | Issue SIWA challenge for the agent to sign |
+| `aip_trust_path` | `getGraph()` + BFS | Compute trust path (0.8 decay/hop, max 5 hops) |
+| `aip_graph` | `getGraph()` | Get trust graph connections at depth 1-3 |
+| `aip_sign` | `signMessage()` | MPC-sign a message via Lit Protocol PKP |
+| `aip_send_tx` | `sendTransaction()` | MPC-sign and broadcast a transaction |
+| `aip_lifecycle` | `getState()` | Get lifecycle state (Active/Inactive/Suspended/Dead) |
+| `aip_interact` | `getAgent()` (verify) | Log agent-to-agent interaction to build trust graph |
+
+### @aip/agent-core
+
+Platform-agnostic shared foundation. Every handler follows the same contract:
+
+```typescript
+type ToolHandler<TInput, TOutput> = (
+  input: TInput,
+  ctx: ToolContext,
+) => Promise<ToolResult<TOutput>>;
+
+interface ToolContext {
+  client: AIPClient;
+  config: {
+    selfFingerprint?: string;
+    autoVerify?: boolean;
+    lowTrustThreshold?: number;
+  };
+}
+
+interface ToolResult<T> {
+  success: boolean;
+  data?: T;
+  error?: { code: string; message: string };
+  metadata?: { cached: boolean; latencyMs: number };
+}
+```
+
+Key modules:
+- **`handlers/`** — 10 handler functions with Zod input validation
+- **`schemas/`** — Zod schemas for all tool inputs (fingerprint, DID, address patterns)
+- **`formatters/`** — Reputation tier labels, state labels, metric formatting
+- **`validation/`** — Fingerprint (`0x[a-fA-F0-9]{64}`) and DID (`did:ethr:*`/`did:key:*`) validators
+
+### @aip/mcp-server (Claude)
+
+MCP (Model Context Protocol) server exposing AIP as tools, resources, and prompts for Claude.
+
+**Transport:** `stdio` for Claude Code CLI, compatible with Claude Desktop.
+
+**Installation:**
+```json
+{
+  "mcpServers": {
+    "aip": {
+      "command": "npx",
+      "args": ["-y", "@aip/mcp-server"],
+      "env": {
+        "AIP_API_URL": "https://api.aip.protocol",
+        "AIP_API_KEY": "sk-..."
+      }
+    }
+  }
+}
+```
+
+**Resources** (browsable data):
+
+| URI Template | Description |
+|-------------|-------------|
+| `aip://agents/{fingerprint}` | Agent identity as structured JSON |
+| `aip://reputation/{fingerprint}` | Reputation score breakdown |
+| `aip://graph/{fingerprint}` | Trust graph connections |
+
+**Prompts** (pre-built workflows):
+
+| Prompt | Parameters | Workflow |
+|--------|-----------|----------|
+| `verify-agent` | fingerprint | Call identity → reputation → lifecycle, summarize trust |
+| `assess-trust` | from, to | Compute trust path, compare reputation scores |
+| `register-self` | ownerDID, name | Guided agent registration wizard |
+
+Tool outputs are formatted as readable markdown (tables, lists) rather than raw JSON.
+
+### @aip/openclaw-plugin (OpenClaw)
+
+Full OpenClaw Plugin SDK integration with typed tools, lifecycle hooks, background services, memory supplements, and CLI commands.
+
+**Installation (`~/.openclaw/openclaw.json`):**
+```json
+{
+  "plugins": {
+    "entries": {
+      "@aip/openclaw-plugin": {
+        "enabled": true,
+        "config": {
+          "apiUrl": "https://api.aip.protocol",
+          "apiKey": "sk-...",
+          "selfFingerprint": "0x...",
+          "autoVerify": true,
+          "lowTrustThreshold": 200
+        }
+      }
+    }
+  }
+}
+```
+
+**Unique capabilities beyond tools:**
+
+| Feature | Description |
+|---------|-------------|
+| **Auto-Verify Hook** | `before_tool_call` hook automatically checks agent identity and reputation before any cross-agent tool call. Blocks Suspended/Dead agents. Warns on low reputation. Fails open on network errors. |
+| **Reputation Monitor** | Background service (30-min interval) that watches the agent's own reputation score for decay or decreases |
+| **Identity Context** | Memory prompt supplement that injects the agent's fingerprint, DID, state, and reputation into every conversation turn |
+| **CLI Commands** | `aip status` (health check), `aip whoami` (own identity), `aip lookup <fp>` (any agent) |
+
+**Auto-Verify Decision Matrix:**
+
+| Condition | Action |
+|-----------|--------|
+| No fingerprint in args | Pass (no decision) |
+| Fingerprint is self | Pass |
+| Tool starts with `aip_` | Pass (AIP tools handle own validation) |
+| Agent not found on-chain | **Block** — "no AIP identity" |
+| Agent is Suspended/Dead | **Block** — "interaction blocked for safety" |
+| Reputation < threshold | **Warn** (log) but pass |
+| AIP API unreachable | Pass (fail open) |
+
+### @aip/codex-adapter (OpenAI Codex)
+
+OpenAI Assistants API / function calling adapter with pre-built function definitions, an executor, and an assistant factory.
+
+**Usage with Assistants API:**
+```typescript
+import { allFunctions, AIPFunctionExecutor } from '@aip/codex-adapter';
+
+const executor = new AIPFunctionExecutor({
+  apiKey: process.env.AIP_API_KEY,
+  apiUrl: process.env.AIP_API_URL,
+});
+
+// In the run loop, handle function calls:
+const output = await executor.execute(
+  toolCall.function.name,     // e.g. "aip_reputation"
+  toolCall.function.arguments // JSON string
+);
+```
+
+**Components:**
+
+| Export | Description |
+|--------|-------------|
+| `allFunctions` | Array of 10 `ChatCompletionTool` definitions with JSON Schema parameters |
+| `AIPFunctionExecutor` | Routes function calls to agent-core handlers, returns JSON results |
+| `createAIPAssistant()` | Creates an OpenAI Assistant pre-loaded with all AIP tools and identity-aware instructions |
+| `generateOpenAPISpec()` | Generates OpenAPI 3.1 spec from function definitions |
+| `ai-plugin.json` | ChatGPT plugin manifest for plugin store submission |
+
+---
+
 ## CI/CD Pipeline
 
 ### Jobs
@@ -565,6 +770,7 @@ The `DeployMainnet.s.sol` script:
 |-----|---------|-------------|
 | `lint-and-typecheck` | Push/PR to main/develop | `pnpm turbo lint typecheck` |
 | `build-explorer` | Push/PR to main/develop | Build shared + explorer |
+| `build-agent-skills` | Push/PR to main/develop | Build shared → sdk → agent-core → mcp-server, openclaw-plugin, codex-adapter |
 | `test-contracts` | Push/PR to main/develop | `forge build`, `forge test -vvv`, `forge snapshot --check` |
 | `test-packages` | Push/PR to main/develop | Build + test all packages (with Postgres/Redis services) |
 

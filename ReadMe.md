@@ -14,6 +14,7 @@
   <a href="#packages">Packages</a> •
   <a href="#smart-contracts">Smart Contracts</a> •
   <a href="#sdks">SDKs</a> •
+  <a href="#agent-skills">Agent Skills</a> •
   <a href="#explorer">Explorer</a> •
   <a href="#documentation">Docs</a>
 </p>
@@ -100,26 +101,30 @@ AIP is composed of **7 core subsystems** implemented across **8 packages** in a 
 ```
 aip/
 ├── packages/
-│   ├── shared/          @aip/shared       Types, constants, error codes
-│   ├── contracts/       Foundry           5 Solidity contracts (89 tests)
-│   ├── api/             @aip/api          Fastify v5 REST API
-│   ├── sdk-ts/          @aip/sdk          TypeScript SDK (ESM + CJS)
-│   ├── sdk-python/      aip-sdk           Python SDK (async, pydantic v2)
-│   ├── sdk-flutter/     aip_sdk           Dart/Flutter SDK
-│   ├── subgraph/        The Graph         On-chain event indexing
-│   └── explorer/        @aip/explorer     Next.js 14 dashboard
-├── docker/                                Docker Compose infrastructure
-├── docs/                                  Architecture & getting started
-└── .github/workflows/                     CI/CD pipeline
+│   ├── shared/          @aip/shared          Types, constants, error codes
+│   ├── contracts/       Foundry              5 Solidity contracts (89 tests)
+│   ├── api/             @aip/api             Fastify v5 REST API
+│   ├── sdk-ts/          @aip/sdk             TypeScript SDK (ESM + CJS)
+│   ├── sdk-python/      aip-sdk              Python SDK (async, pydantic v2)
+│   ├── sdk-flutter/     aip_sdk              Dart/Flutter SDK
+│   ├── subgraph/        The Graph            On-chain event indexing
+│   ├── explorer/        @aip/explorer        Next.js 14 dashboard
+│   ├── agent-core/      @aip/agent-core      Shared tool handlers for agent skills
+│   ├── mcp-server/      @aip/mcp-server      Claude MCP server
+│   ├── openclaw-plugin/ @aip/openclaw-plugin OpenClaw plugin
+│   └── codex-adapter/   @aip/codex-adapter   OpenAI Codex adapter
+├── docker/                                   Docker Compose infrastructure
+├── docs/                                     Architecture & getting started
+└── .github/workflows/                        CI/CD pipeline
 ```
 
 ### Build Dependency Graph
 
 ```
 @aip/shared ──┬──► @aip/api
-              ├──► @aip/sdk
-              ├──► @aip/explorer
-              └──► subgraph
+              ├──► @aip/sdk ──► @aip/agent-core ──┬──► @aip/mcp-server
+              ├──► @aip/explorer                   ├──► @aip/openclaw-plugin
+              └──► subgraph                        └──► @aip/codex-adapter
 
 contracts     (Foundry — independent build)
 sdk-python    (independent — mirrors shared types)
@@ -394,6 +399,73 @@ final agent = await client.agents.get(fingerprint);
 
 ---
 
+## Agent Skills
+
+AIP ships as a **native agent skill** across three major AI platforms. Any AI agent can register identity, authenticate, build reputation, and traverse trust graphs without leaving its environment.
+
+All three adapters wrap a shared core (`@aip/agent-core`) — 10 tool handlers with Zod validation and consistent output formatting.
+
+### Claude (MCP Server)
+
+Add one line to your Claude config:
+
+```json
+{
+  "mcpServers": {
+    "aip": {
+      "command": "npx",
+      "args": ["-y", "@aip/mcp-server"],
+      "env": { "AIP_API_URL": "https://api.aip.protocol", "AIP_API_KEY": "sk-..." }
+    }
+  }
+}
+```
+
+Provides **10 tools** + **3 browsable resources** (`aip://agents/{fp}`, `aip://reputation/{fp}`, `aip://graph/{fp}`) + **3 prompt workflows** (`verify-agent`, `assess-trust`, `register-self`).
+
+### OpenClaw (Plugin)
+
+```json
+{
+  "plugins": {
+    "entries": {
+      "@aip/openclaw-plugin": {
+        "enabled": true,
+        "config": {
+          "apiUrl": "https://api.aip.protocol",
+          "apiKey": "sk-...",
+          "selfFingerprint": "0x...",
+          "autoVerify": true
+        }
+      }
+    }
+  }
+}
+```
+
+Beyond 10 tools, adds:
+- **Auto-Verify Hook** — `before_tool_call` checks agent identity/reputation before cross-agent calls
+- **Reputation Monitor** — background service warns on score decay (30-min interval)
+- **Identity Context** — memory supplement injects agent identity into every turn
+- **CLI** — `aip status`, `aip whoami`, `aip lookup <fingerprint>`
+
+### OpenAI Codex (Assistants API)
+
+```typescript
+import { allFunctions, AIPFunctionExecutor, createAIPAssistant } from '@aip/codex-adapter';
+
+// Create a pre-configured assistant with all 10 AIP tools
+const assistant = await createAIPAssistant(openai);
+
+// Execute function calls from the run loop
+const executor = new AIPFunctionExecutor({ apiKey: 'sk-...', apiUrl: '...' });
+const result = await executor.execute(toolCall.function.name, toolCall.function.arguments);
+```
+
+Also ships `generateOpenAPISpec()` and a `ai-plugin.json` ChatGPT plugin manifest.
+
+---
+
 ## Explorer
 
 A **Next.js 14** dashboard for exploring agent identities, reputation scores, and trust graphs.
@@ -502,10 +574,10 @@ graph deploy --node https://api.thegraph.com/deploy/ aip/subgraph
 GitHub Actions pipeline with 4 parallel jobs:
 
 ```yaml
-┌──────────────────┐  ┌──────────────────┐
-│ lint & typecheck │  │  build explorer  │
-│   (Node 20)      │  │   (Node 20)      │
-└──────────────────┘  └──────────────────┘
+┌──────────────────┐  ┌──────────────────┐  ┌──────────────────┐
+│ lint & typecheck │  │  build explorer  │  │ build agent      │
+│   (Node 20)      │  │   (Node 20)      │  │ skills (Node 20) │
+└──────────────────┘  └──────────────────┘  └──────────────────┘
 
 ┌──────────────────┐  ┌──────────────────┐
 │ test contracts   │  │  test packages   │
@@ -568,8 +640,9 @@ docker compose -f docker/docker-compose.yml down -v    # Tear down
 
 | Document | Description |
 |----------|-------------|
-| [Getting Started](docs/GETTING_STARTED.md) | Full 12-step setup guide with troubleshooting |
-| [Architecture](docs/ARCHITECTURE.md) | Deep dive into all 7 subsystems, contracts, API, and security model |
+| [Getting Started](docs/GETTING_STARTED.md) | Full setup guide with troubleshooting and agent skills setup |
+| [Architecture](docs/ARCHITECTURE.md) | Deep dive into all 7 subsystems, agent skills, contracts, API, and security model |
+| [Agent Skills Plan](docs/IMPLEMENTATION_PLAN_AGENT_SKILLS.md) | Technical implementation plan for Claude MCP, OpenClaw, and Codex adapters |
 
 ---
 

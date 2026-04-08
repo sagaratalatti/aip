@@ -379,3 +379,96 @@ The API requires a Supabase service key for database access. For local developme
 
 ### Python SDK install fails with "editable mode" error
 Upgrade pip: `pip install --upgrade pip` — hatchling requires pip >= 22 for editable installs.
+
+---
+
+## Step 12: Agent Skills (Optional)
+
+AIP ships as a native agent skill for Claude, OpenClaw, and OpenAI Codex. These let any AI agent use AIP tools (register, authenticate, reputation, trust graphs, signing) directly within its platform.
+
+### Build Agent Skill Packages
+
+```bash
+# Build the dependency chain
+pnpm --filter @aip/shared build
+pnpm --filter @aip/sdk build
+pnpm --filter @aip/agent-core build
+
+# Build all three platform adapters
+pnpm --filter @aip/mcp-server build
+pnpm --filter @aip/openclaw-plugin build
+pnpm --filter @aip/codex-adapter build
+```
+
+### Claude (MCP Server)
+
+Add to your Claude Code settings (`~/.claude/settings.json`) or Claude Desktop config:
+
+```json
+{
+  "mcpServers": {
+    "aip": {
+      "command": "npx",
+      "args": ["-y", "@aip/mcp-server"],
+      "env": {
+        "AIP_API_URL": "http://localhost:3001",
+        "AIP_API_KEY": "your-api-key"
+      }
+    }
+  }
+}
+```
+
+Claude can now use 10 AIP tools (`aip_register`, `aip_identity`, `aip_reputation`, etc.), browse agent resources (`aip://agents/{fingerprint}`), and run pre-built prompts (`verify-agent`, `assess-trust`, `register-self`).
+
+### OpenClaw (Plugin)
+
+Add to your OpenClaw config (`~/.openclaw/openclaw.json`):
+
+```json
+{
+  "plugins": {
+    "entries": {
+      "@aip/openclaw-plugin": {
+        "enabled": true,
+        "config": {
+          "apiUrl": "http://localhost:3001",
+          "apiKey": "your-api-key",
+          "selfFingerprint": "0xYOUR_FINGERPRINT",
+          "autoVerify": true
+        }
+      }
+    }
+  }
+}
+```
+
+Features beyond tools:
+- **Auto-Verify Hook** — automatically checks agent identity before cross-agent tool calls
+- **Reputation Monitor** — background service warns on score decay
+- **Identity Context** — injects agent identity into every conversation
+- **CLI** — `aip status`, `aip whoami`, `aip lookup <fingerprint>`
+
+### OpenAI Codex (Assistants API)
+
+```typescript
+import OpenAI from 'openai';
+import { allFunctions, AIPFunctionExecutor, createAIPAssistant } from '@aip/codex-adapter';
+
+const openai = new OpenAI();
+const executor = new AIPFunctionExecutor({
+  apiKey: process.env.AIP_API_KEY!,
+  apiUrl: 'http://localhost:3001',
+});
+
+// Create an assistant with all 10 AIP tools
+const assistant = await createAIPAssistant(openai);
+
+// In your run loop, handle function calls:
+const output = await executor.execute(
+  toolCall.function.name,
+  toolCall.function.arguments,
+);
+```
+
+For detailed architecture of each adapter, see [ARCHITECTURE.md](ARCHITECTURE.md#agent-skills-architecture).
