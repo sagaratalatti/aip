@@ -1,0 +1,17 @@
+name: aip_sdk
+description: Dart SDK for the Agent Identity Protocol (AIP) — decentralized identity for AI agents.
+version: 0.1.0
+repository: https://github.com/aip-protocol/aip
+issue_tracker: https://github.com/aip-protocol/aip/issues
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  http: ^1.2.0
+  pointycastle: ^3.9.1
+  convert: ^3.1.1
+
+dev_dependencies:
+  test: ^1.25.0
+  lints: ^4.0.0

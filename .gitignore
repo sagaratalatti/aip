@@ -1,0 +1,59 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+out/
+artifacts/
+cache/
+typechain-types/
+
+# Foundry
+packages/contracts/out/
+packages/contracts/cache/
+packages/contracts/broadcast/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# Testing
+coverage/
+lcov.info
+.nyc_output/
+
+# Turbo
+.turbo/
+
+# Docker
+docker/data/
+
+# Next.js
+.next/
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# OS
+Thumbs.db
+
+# AI
+.claude/
+.wolf/
+
+#workflows
+.github/
+
+#cache
+.turbo/

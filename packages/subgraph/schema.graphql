@@ -1,0 +1,75 @@
+type Agent @entity {
+  id: Bytes!
+  fingerprint: Bytes!
+  ownerDID: String!
+  tbaAddress: Bytes!
+  tokenId: BigInt!
+  metadataURI: String!
+  state: Int!
+  reputationScore: BigInt!
+  createdAt: BigInt!
+  lastActivity: BigInt!
+  interactionCount: BigInt!
+  interactions: [Interaction!]! @derivedFrom(field: "fromAgent")
+  receivedInteractions: [Interaction!]! @derivedFrom(field: "toAgent")
+  stateTransitions: [StateTransition!]! @derivedFrom(field: "agent")
+  scoreUpdates: [ScoreUpdate!]! @derivedFrom(field: "agent")
+}
+
+type Interaction @entity {
+  id: Bytes!
+  fromAgent: Agent!
+  toAgent: Agent!
+  interactionHash: Bytes!
+  timestamp: BigInt!
+  blockNumber: BigInt!
+  transactionHash: Bytes!
+}
+
+type Authentication @entity {
+  id: Bytes!
+  agent: Agent!
+  serviceDID: String!
+  scope: String!
+  timestamp: BigInt!
+  blockNumber: BigInt!
+}
+
+type StateTransition @entity {
+  id: Bytes!
+  agent: Agent!
+  fromState: Int!
+  toState: Int!
+  reason: String
+  timestamp: BigInt!
+  blockNumber: BigInt!
+}
+
+type ScoreUpdate @entity {
+  id: Bytes!
+  agent: Agent!
+  newScore: BigInt!
+  metricId: BigInt!
+  timestamp: BigInt!
+  blockNumber: BigInt!
+}
+
+type Dispute @entity {
+  id: Bytes!
+  agent: Agent!
+  filer: Bytes!
+  evidenceURI: String!
+  resolved: Boolean!
+  sustained: Boolean
+  timestamp: BigInt!
+  blockNumber: BigInt!
+}
+
+type AgentSpawn @entity {
+  id: Bytes!
+  parentAgent: Agent!
+  childAgent: Agent!
+  configHash: Bytes!
+  timestamp: BigInt!
+  blockNumber: BigInt!
+}

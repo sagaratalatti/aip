@@ -1,0 +1,99 @@
+specVersion: 1.0.0
+indexerHints:
+  prune: auto
+schema:
+  file: ./schema.graphql
+dataSources:
+  - kind: ethereum
+    name: AgentRegistry
+    network: arbitrum-sepolia
+    source:
+      address: "0x0000000000000000000000000000000000000000"
+      abi: AgentRegistry
+      startBlock: 0
+    mapping:
+      kind: ethereum/events
+      apiVersion: 0.0.9
+      language: wasm/assemblyscript
+      entities:
+        - Agent
+      abis:
+        - name: AgentRegistry
+          file: ./abis/AgentRegistry.json
+      eventHandlers:
+        - event: AgentCreated(indexed bytes32,indexed address,string,address,uint256)
+          handler: handleAgentCreated
+        - event: AgentMetadataUpdated(indexed bytes32,string)
+          handler: handleAgentMetadataUpdated
+      file: ./src/mappings/agentRegistry.ts
+
+  - kind: ethereum
+    name: AgentActivity
+    network: arbitrum-sepolia
+    source:
+      address: "0x0000000000000000000000000000000000000000"
+      abi: AgentActivity
+      startBlock: 0
+    mapping:
+      kind: ethereum/events
+      apiVersion: 0.0.9
+      language: wasm/assemblyscript
+      entities:
+        - Interaction
+        - Authentication
+      abis:
+        - name: AgentActivity
+          file: ./abis/AgentActivity.json
+      eventHandlers:
+        - event: AgentInteraction(indexed bytes32,indexed bytes32,bytes32,uint256)
+          handler: handleAgentInteraction
+        - event: AgentAuthentication(indexed bytes32,string,string,uint256)
+          handler: handleAgentAuthentication
+      file: ./src/mappings/agentActivity.ts
+
+  - kind: ethereum
+    name: AgentLifecycle
+    network: arbitrum-sepolia
+    source:
+      address: "0x0000000000000000000000000000000000000000"
+      abi: AgentLifecycle
+      startBlock: 0
+    mapping:
+      kind: ethereum/events
+      apiVersion: 0.0.9
+      language: wasm/assemblyscript
+      entities:
+        - StateTransition
+        - Dispute
+      abis:
+        - name: AgentLifecycle
+          file: ./abis/AgentLifecycle.json
+      eventHandlers:
+        - event: StateChanged(indexed bytes32,uint8,uint8,string)
+          handler: handleStateChanged
+        - event: DisputeFiled(indexed bytes32,indexed address,string)
+          handler: handleDisputeFiled
+        - event: DisputeResolved(indexed bytes32,bool)
+          handler: handleDisputeResolved
+      file: ./src/mappings/agentLifecycle.ts
+
+  - kind: ethereum
+    name: AgentReputation
+    network: arbitrum-sepolia
+    source:
+      address: "0x0000000000000000000000000000000000000000"
+      abi: AgentReputation
+      startBlock: 0
+    mapping:
+      kind: ethereum/events
+      apiVersion: 0.0.9
+      language: wasm/assemblyscript
+      entities:
+        - ScoreUpdate
+      abis:
+        - name: AgentReputation
+          file: ./abis/AgentReputation.json
+      eventHandlers:
+        - event: ScoreUpdated(indexed bytes32,uint256,uint256)
+          handler: handleScoreUpdated
+      file: ./src/mappings/agentReputation.ts
