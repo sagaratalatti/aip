@@ -1,381 +1,612 @@
-# Getting Started
+<p align="center">
+  <img src="https://i.imgur.com/c0wpi4v.jpeg" alt="AIP — Agent Identity Protocol" width="100%" />
+</p>
 
-Step-by-step guide to set up and run the AIP (Agent Identity Protocol) project locally.
+<h1 align="center">Agent Identity Protocol</h1>
+
+<p align="center">
+  <strong>Universal Decentralized Identity Layer for AI Agents</strong>
+</p>
+
+<p align="center">
+  <a href="#quick-start">Quick Start</a> •
+  <a href="#architecture">Architecture</a> •
+  <a href="#packages">Packages</a> •
+  <a href="#smart-contracts">Smart Contracts</a> •
+  <a href="#sdks">SDKs</a> •
+  <a href="#explorer">Explorer</a> •
+  <a href="#documentation">Docs</a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/version-0.1.0-blue" alt="Version" />
+  <img src="https://img.shields.io/badge/license-MIT-green" alt="License" />
+  <img src="https://img.shields.io/badge/solidity-0.8.24-363636" alt="Solidity" />
+  <img src="https://img.shields.io/badge/node-%3E%3D20.0.0-339933" alt="Node" />
+  <img src="https://img.shields.io/badge/pnpm-9.12.3-f69220" alt="pnpm" />
+  <img src="https://img.shields.io/badge/network-Arbitrum-28a0f0" alt="Arbitrum" />
+</p>
 
 ---
 
-## Prerequisites
+## What is AIP?
 
-Install the following before proceeding:
+AIP gives every AI agent a **unique, verifiable, on-chain identity** — a soulbound NFT with a deterministic fingerprint, a reputation score, and a token-bound wallet. No single entity controls agent identity. Agents prove who they are, build reputation through interactions, and authenticate across platforms using an open, permissionless protocol.
 
-| Tool | Version | Installation |
-|------|---------|-------------|
-| **Node.js** | >= 20.0.0 | [nodejs.org](https://nodejs.org) |
-| **pnpm** | 9.12.3 | `corepack enable && corepack prepare pnpm@9.12.3 --activate` |
-| **Docker** | Latest | [docker.com](https://www.docker.com/products/docker-desktop) |
-| **Foundry** | Latest | `curl -L https://foundry.paradigm.xyz \| bash && foundryup` |
-| **Dart** | >= 3.0 | [dart.dev](https://dart.dev/get-dart) (for Flutter SDK) |
-| **Python** | >= 3.10 | [python.org](https://www.python.org) (for Python SDK) |
+### Core Principles
+
+- **Soulbound Identity** — Non-transferable ERC-721 tokens permanently bind an agent to its on-chain identity
+- **Deterministic Fingerprinting** — `keccak256(soulHash, identityHash, modelConfig, ownerDID, timestamp, salt)` produces a unique, reproducible fingerprint for every agent
+- **Know Your Agent (KYA)** — A 6-metric weighted reputation system with exponential decay, replacing blind trust with verifiable track records
+- **Trust Graphs** — Agents form networks of trust. BFS pathfinding computes trust scores with 0.8 decay per hop across up to 5 hops
+- **Agent Wallets** — ERC-6551 Token Bound Accounts give each agent its own on-chain wallet, derived deterministically from its NFT
+- **Sign-In With Agent (SIWA)** — An authentication protocol extending EIP-4361, letting agents prove identity across any platform
 
 ---
 
-## Step 1: Clone and Install Dependencies
+## Architecture
+
+AIP is composed of **7 core subsystems** implemented across **8 packages** in a pnpm monorepo:
+
+```
+                    ┌─────────────────────────────────────────┐
+                    │           Explorer Dashboard            │
+                    │         (Next.js 14 App Router)         │
+                    └──────────────────┬──────────────────────┘
+                                       │
+                    ┌──────────────────▼──────────────────────┐
+                    │              REST API                    │
+                    │           (Fastify v5)                   │
+                    │                                          │
+                    │  ┌─────────┐ ┌──────────┐ ┌──────────┐ │
+                    │  │  SIWA   │ │Reputation│ │  Graph   │ │
+                    │  │  Auth   │ │  Service │ │ Service  │ │
+                    │  └────┬────┘ └────┬─────┘ └────┬─────┘ │
+                    │       │           │            │        │
+                    │  ┌────▼────┐ ┌────▼─────┐ ┌───▼─────┐ │
+                    │  │  MPC    │ │   KYC    │ │Lifecycle│ │
+                    │  │Signing  │ │ Service  │ │ Service │ │
+                    │  └─────────┘ └──────────┘ └─────────┘ │
+                    └──────────┬──────────┬──────────────────┘
+                               │          │
+              ┌────────────────▼──┐  ┌────▼─────────────────┐
+              │   PostgreSQL 15   │  │   Arbitrum (EVM)      │
+              │   + Redis 7       │  │   5 Smart Contracts   │
+              │   + IPFS (Pinata) │  │   + ERC-6551 TBAs     │
+              └───────────────────┘  └───────────┬───────────┘
+                                                 │
+                                     ┌───────────▼───────────┐
+                                     │   The Graph Subgraph  │
+                                     │   (Event Indexing)     │
+                                     └───────────────────────┘
+```
+
+### The 7 Subsystems
+
+| # | Subsystem | What It Does |
+|---|-----------|-------------|
+| 1 | **Fingerprint Engine** | Computes a unique `keccak256` hash from 6 agent attributes |
+| 2 | **Identity Layer** | Soulbound ERC-721 NFTs with DID resolution and ERC-6551 wallets |
+| 3 | **Key Management** | Lit Protocol MPC for threshold signing — no single point of key compromise |
+| 4 | **Agent Graph** | Weighted trust graph with BFS pathfinding and 0.8 decay per hop |
+| 5 | **Reputation (KYA)** | 6-metric scoring (0–1000) with exponential time decay |
+| 6 | **Lifecycle** | 4-state machine (Active → Inactive → Suspended → Dead) with role-gated transitions |
+| 7 | **SIWA Auth** | Sign-In With Agent — challenge/verify flow with Redis-backed nonces and sessions |
+
+---
+
+## Packages
+
+```
+aip/
+├── packages/
+│   ├── shared/          @aip/shared       Types, constants, error codes
+│   ├── contracts/       Foundry           5 Solidity contracts (89 tests)
+│   ├── api/             @aip/api          Fastify v5 REST API
+│   ├── sdk-ts/          @aip/sdk          TypeScript SDK (ESM + CJS)
+│   ├── sdk-python/      aip-sdk           Python SDK (async, pydantic v2)
+│   ├── sdk-flutter/     aip_sdk           Dart/Flutter SDK
+│   ├── subgraph/        The Graph         On-chain event indexing
+│   └── explorer/        @aip/explorer     Next.js 14 dashboard
+├── docker/                                Docker Compose infrastructure
+├── docs/                                  Architecture & getting started
+└── .github/workflows/                     CI/CD pipeline
+```
+
+### Build Dependency Graph
+
+```
+@aip/shared ──┬──► @aip/api
+              ├──► @aip/sdk
+              ├──► @aip/explorer
+              └──► subgraph
+
+contracts     (Foundry — independent build)
+sdk-python    (independent — mirrors shared types)
+sdk-flutter   (independent — mirrors shared types)
+```
+
+Turborepo orchestrates parallel builds. `@aip/shared` is always built first via `dependsOn: ["^build"]`.
+
+---
+
+## Quick Start
+
+### Prerequisites
+
+| Tool | Version | Install |
+|------|---------|---------|
+| Node.js | ≥ 20.0.0 | [nodejs.org](https://nodejs.org) |
+| pnpm | 9.12.3 | `npm i -g pnpm@9.12.3` |
+| Foundry | Latest | `curl -L https://foundry.paradigm.xyz \| bash && foundryup` |
+| Docker | Latest | [docker.com](https://docker.com) |
+| Python | ≥ 3.10 | *(optional, for Python SDK)* |
+| Dart | ≥ 3.0 | *(optional, for Flutter SDK)* |
+
+### 1. Clone & Install
 
 ```bash
-cd /path/to/your/workspace
-git clone <repository-url> aip
+git clone https://github.com/your-org/aip.git
 cd aip
-
-# Install all Node.js dependencies across the monorepo
 pnpm install
 ```
 
-This installs dependencies for all packages: `shared`, `api`, `sdk-ts`, `explorer`, and `subgraph`.
-
----
-
-## Step 2: Set Up Environment Variables
+### 2. Environment Setup
 
 ```bash
-# Copy the environment template
 cp .env.example .env
 ```
 
-Edit `.env` and fill in the required values:
+Edit `.env` with your values:
 
 ```env
-# ── Network ──
-CHAIN_ID=421614                                    # Arbitrum Sepolia (testnet)
-RPC_URL=https://sepolia-rollup.arbitrum.io/rpc     # Public RPC
-DEPLOYER_PRIVATE_KEY=                              # Your deployer wallet private key
+# Blockchain
+CHAIN_ID=421614
+RPC_URL=https://sepolia-rollup.arbitrum.io/rpc
+DEPLOYER_PRIVATE_KEY=0x...
 
-# ── Supabase ──
-SUPABASE_URL=http://localhost:54321                # Local Supabase or cloud URL
-SUPABASE_ANON_KEY=                                 # Supabase anon key
-SUPABASE_SERVICE_KEY=                              # Supabase service role key
+# Supabase (local)
+SUPABASE_URL=http://localhost:54321
+SUPABASE_ANON_KEY=your-anon-key
+SUPABASE_SERVICE_KEY=your-service-key
 
-# ── Redis ──
+# Redis
 REDIS_URL=redis://localhost:6379
 
-# ── IPFS (optional — dev mode auto-mocks) ──
-PINATA_API_KEY=
-PINATA_SECRET_KEY=
-PINATA_GATEWAY_URL=
+# IPFS
+PINATA_API_KEY=your-key
+PINATA_SECRET_KEY=your-secret
 
-# ── Lit Protocol ──
-LIT_NETWORK=datil-dev                             # Dev mode for local testing
-
-# ── API Server ──
+# API
 API_PORT=3001
 API_HOST=0.0.0.0
-API_CORS_ORIGIN=http://localhost:3000
-
-# ── Explorer ──
-NEXT_PUBLIC_API_URL=http://localhost:3001
-NEXT_PUBLIC_CHAIN_ID=421614
 ```
 
-For the Explorer, also create `packages/explorer/.env.local`:
-
-```bash
-echo "NEXT_PUBLIC_API_URL=http://localhost:3001" > packages/explorer/.env.local
-```
-
----
-
-## Step 3: Start Infrastructure Services
-
-Start PostgreSQL, Redis, and IPFS via Docker Compose:
+### 3. Start Infrastructure
 
 ```bash
 docker compose -f docker/docker-compose.yml up -d
 ```
 
-This starts:
+This starts **PostgreSQL 15** (port 5432), **Redis 7** (port 6379), and **IPFS Kubo** (port 5001).
 
-| Service | Port | Description |
-|---------|------|-------------|
-| **PostgreSQL 15** | `5432` | Primary database (user: `aip`, password: `aip_dev_password`, db: `aip`) |
-| **Redis 7** | `6379` | Caching, sessions, nonces (256MB, LRU eviction) |
-| **IPFS (Kubo)** | `5001` (API), `8080` (Gateway) | Metadata storage |
-
-Verify services are running:
+### 4. Run Database Migrations
 
 ```bash
-docker compose -f docker/docker-compose.yml ps
-```
-
----
-
-## Step 4: Run Database Migrations
-
-Apply the SQL migrations to your Postgres database:
-
-```bash
-# If using local Docker Postgres:
-for f in packages/api/migrations/*.sql; do
+cd packages/api
+for f in migrations/*.sql; do
   psql "postgresql://aip:aip_dev_password@localhost:5432/aip" -f "$f"
 done
 ```
 
-This creates 6 tables:
-1. `agents` — Core agent registry
-2. `api_keys` — API authentication
-3. `interactions` — Activity log
-4. `graph_edges` — Trust graph
-5. `agent_reputation` — Reputation metrics (6 weighted scores)
-6. `agent_kyc` — KYC verification status
-
-If you're using Supabase Cloud, run these migrations via the Supabase SQL Editor dashboard.
-
----
-
-## Step 5: Build the Shared Package
-
-The shared package must be built first, as other packages depend on it:
+### 5. Build & Deploy
 
 ```bash
-pnpm --filter @aip/shared build
-```
-
-Output: `packages/shared/dist/` containing ESM, CJS, and type declarations.
-
----
-
-## Step 6: Compile Smart Contracts
-
-```bash
-cd packages/contracts
-
-# Install Foundry dependencies (OpenZeppelin, ERC-6551)
-forge install
+# Build all packages
+pnpm build
 
 # Compile contracts
+cd packages/contracts
 forge build
 
-# Run all tests (89 tests)
-forge test -vvv
+# Deploy to local Anvil
+anvil &
+forge script script/Deploy.s.sol --rpc-url http://127.0.0.1:8545 --broadcast
 
-# Generate gas snapshot
-forge snapshot
+# Start the API
+cd ../api
+pnpm dev
+
+# Start the Explorer (new terminal)
+cd ../explorer
+pnpm dev
 ```
 
-Expected output: 89 tests passing across 7 test suites.
+The API runs on `http://localhost:3001` and the Explorer on `http://localhost:3000`.
+
+> For the full 12-step setup guide with troubleshooting, see **[docs/GETTING_STARTED.md](docs/GETTING_STARTED.md)**.
 
 ---
 
-## Step 7: Deploy Contracts (Local Anvil)
+## Smart Contracts
 
-For local development, use Anvil (Foundry's local Ethereum node):
+Five Solidity contracts deployed on **Arbitrum** (Sepolia testnet / One mainnet):
+
+| Contract | Inherits | Purpose |
+|----------|----------|---------|
+| `AgentRegistry` | SoulboundERC721, AccessControl, Pausable | Agent creation, soulbound minting, ERC-6551 TBA creation |
+| `AgentIdentity` | AccessControl | Fingerprint storage, DID resolution, TBA mapping |
+| `AgentLifecycle` | AccessControl | 4-state machine with dispute resolution (72h review, 7d appeal) |
+| `AgentReputation` | AccessControl | KYA scoring with 6 weighted metrics and exponential decay |
+| `AgentActivity` | AccessControl | Interaction logging and authentication events |
+
+### Supporting Libraries
+
+| Library / Extension | Purpose |
+|---------------------|---------|
+| `FingerprintLib` | Deterministic `keccak256` fingerprint computation |
+| `SoulboundERC721` | Transfer restriction — blocks all transfers except mint and governance |
+| `DIDValidator` | Validates `did:ethr:0x...` and `did:key:z...` formats |
+| `ReputationMath` | Gas-efficient piecewise exponential decay lookup table |
+
+### Access Control Roles
+
+```
+DEFAULT_ADMIN_ROLE ─── TimelockController (48h delay on mainnet)
+REGISTRY_ROLE      ─── AgentRegistry ↔ AgentIdentity cross-contract calls
+LIFECYCLE_ROLE     ─── AgentLifecycle state transitions
+REPUTATION_ROLE    ─── AgentReputation score updates
+GOVERNANCE_ROLE    ─── Emergency soulbound transfers
+ORACLE_ROLE        ─── External reputation data feeds
+```
+
+### Testing
 
 ```bash
-# Terminal 1: Start Anvil
-anvil
-
-# Terminal 2: Deploy contracts
 cd packages/contracts
-forge script script/Deploy.s.sol \
-  --rpc-url http://127.0.0.1:8545 \
-  --private-key 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80 \
-  --broadcast
+forge test -vvv          # Run all 89 tests
+forge snapshot --check   # Gas snapshot comparison
 ```
-
-The deploy script outputs all 5 contract addresses. Update `packages/shared/src/constants/contracts.ts` with the deployed addresses for the `localhost` chain key.
 
 ---
 
-## Step 8: Start the API Server
+## API
 
-```bash
-# Development mode (hot reload via tsx)
-pnpm --filter @aip/api dev
-```
+**Fastify v5** REST API with 14 endpoints across 4 resource groups:
 
-The API server starts at `http://localhost:3001`. Verify:
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `POST` | `/v1/agents` | Create a new agent |
+| `GET` | `/v1/agents/:fingerprint` | Get agent by fingerprint |
+| `GET` | `/v1/agents/:fingerprint/reputation` | Get reputation score breakdown |
+| `GET` | `/v1/agents/:fingerprint/activity` | Paginated activity log |
+| `PATCH` | `/v1/agents/:fingerprint/state` | Transition agent lifecycle state |
+| `POST` | `/v1/agents/:fingerprint/sign` | MPC sign a message |
+| `POST` | `/v1/agents/:fingerprint/send-tx` | MPC sign and send a transaction |
+| `GET` | `/v1/agents/:fingerprint/kyc` | Get KYC verification status |
+| `POST` | `/v1/agents/:fingerprint/kyc` | Submit KYC verification |
+| `POST` | `/v1/auth/siwa/challenge` | Request a SIWA challenge nonce |
+| `POST` | `/v1/auth/siwa/verify` | Verify signed SIWA challenge |
+| `GET` | `/v1/graph/:fingerprint/connections` | Get trust graph connections |
+| `GET` | `/v1/graph/trust-path` | Compute trust path between agents |
+| `GET` | `/health` | Health check |
 
-```bash
-curl http://localhost:3001/health
-# {"status":"ok","timestamp":"..."}
-```
+### Security
 
-API documentation is available at `http://localhost:3001/docs` (Swagger UI).
+- **Rate limiting** — 100 req/min per IP (Redis-backed)
+- **HSTS** — `Strict-Transport-Security: max-age=31536000`
+- **Headers** — X-Frame-Options DENY, X-Content-Type-Options nosniff
+- **API keys** — SHA-256 hashed, scoped, with expiration
+- **Request tracing** — UUID per request via `X-Request-ID`
+
+### Background Workers
+
+| Worker | Interval | Purpose |
+|--------|----------|---------|
+| `InactivityChecker` | 6 hours | Deactivates agents with no interactions for 90 days |
+| `ReputationAggregator` | 1 hour | Batch recomputes composite scores with decay |
 
 ---
 
-## Step 9: Start the Explorer Dashboard
+## SDKs
+
+Three SDKs with feature parity — use the one that fits your stack:
+
+### TypeScript
 
 ```bash
-pnpm --filter @aip/explorer dev
+pnpm add @aip/sdk
 ```
-
-Open `http://localhost:3000` in your browser. The Explorer provides:
-- **Home** (`/`) — Search agents by fingerprint
-- **Agent Profile** (`/agents/[fingerprint]`) — Identity, reputation, graph, activity
-- **Graph View** (`/graph`) — Interactive force-directed graph, trust path computation
-- **Dashboard** (`/dashboard`) — Agent lookup and overview
-- **Create Agent** (`/create`) — 3-step agent creation wizard
-
----
-
-## Step 10: Build the TypeScript SDK
-
-```bash
-pnpm --filter @aip/sdk build
-```
-
-Output: `packages/sdk-ts/dist/` with ESM (`index.js`), CJS (`index.cjs`), and type declarations.
-
-Usage in your project:
 
 ```typescript
 import { AIPClient } from '@aip/sdk';
 
-const client = AIPClient.create({
-  apiKey: 'your-api-key',
-  apiUrl: 'http://localhost:3001',
-  network: 'testnet',
+const client = new AIPClient({
+  apiUrl: 'https://api.aip.protocol',
+  chainRpcUrl: 'https://arb1.arbitrum.io/rpc',
 });
 
 // Create an agent
-const agent = await client.createAgent({
+const agent = await client.agents.create({
   ownerDID: 'did:ethr:0x1234...',
-  soulMd: '# Agent Soul\nPurpose and values...',
-  identityMd: '# Agent Identity\nCapabilities...',
-  modelConfig: {
-    modelName: 'claude-opus-4-6',
-    modelVersion: '1.0.0',
-    provider: 'anthropic',
-    capabilities: ['text-generation', 'tool-use'],
-  },
+  soulMd: '# My Agent\nAn autonomous trading agent...',
+  identityMd: '## Capabilities\n- Portfolio management...',
+  modelConfig: { name: 'gpt-4', version: '2024-01', provider: 'openai' },
 });
 
-console.log('Agent fingerprint:', agent.fingerprint);
+// Check reputation
+const reputation = await client.reputation.getScore(agent.fingerprint);
+console.log(`Score: ${reputation.compositeScore}/1000`);
 
-// Get reputation
-const reputation = await client.getReputation(agent.fingerprint);
-console.log('Score:', reputation.decayed);
+// SIWA authentication
+const challenge = await client.auth.requestChallenge(agent.fingerprint);
+const session = await client.auth.verify(challenge.nonce, signature);
 ```
 
----
-
-## Step 11: Set Up the Python SDK (Optional)
+### Python
 
 ```bash
-cd packages/sdk-python
-
-# Create virtual environment
-python3 -m venv .venv
-source .venv/bin/activate
-
-# Install SDK with dev dependencies
-pip install -e ".[dev]"
-
-# Run tests
-pytest tests/ -v
+pip install aip-sdk
 ```
-
-Usage:
 
 ```python
-import asyncio
 from aip_sdk import AIPClient
 
-async def main():
-    client = AIPClient.create(
-        api_key="your-api-key",
-        api_url="http://localhost:3001",
-    )
+client = AIPClient(api_url="https://api.aip.protocol")
 
-    agent = await client.get_agent("0x1234...")
-    print(f"Agent state: {agent.state}")
+# Create an agent
+agent = await client.agents.create(
+    owner_did="did:ethr:0x1234...",
+    soul_md="# My Agent",
+    identity_md="## Capabilities",
+    model_config={"name": "gpt-4", "version": "2024-01", "provider": "openai"},
+)
 
-    reputation = await client.get_reputation("0x1234...")
-    print(f"Score: {reputation.decayed}")
-
-asyncio.run(main())
+# Query trust path
+path = await client.graph.trust_path(from_fp=agent_a.fingerprint, to_fp=agent_b.fingerprint)
+print(f"Trust score: {path.score}, Hops: {path.hop_count}")
 ```
 
----
+### Flutter / Dart
 
-## Step 12: Set Up the Flutter/Dart SDK (Optional)
-
-```bash
-cd packages/sdk-flutter
-
-# Get dependencies
-dart pub get
-
-# Run tests (39 tests)
-dart test
+```yaml
+# pubspec.yaml
+dependencies:
+  aip_sdk: ^0.1.0
 ```
-
-Usage:
 
 ```dart
 import 'package:aip_sdk/aip_sdk.dart';
 
-final client = AIPClient.create(AIPConfig(
-  apiKey: 'your-api-key',
-  apiUrl: 'http://localhost:3001',
-));
+final client = AIPClient(apiUrl: 'https://api.aip.protocol');
 
-final agent = await client.getAgent('0x1234...');
-print('Agent state: ${agent.state}');
+// Compute fingerprint client-side
+final fingerprint = FingerprintService.computeFingerprint(
+  soulHash: soulHash,
+  identityHash: identityHash,
+  modelConfig: modelConfigHash,
+  ownerDID: 'did:ethr:0x1234...',
+);
+
+// Get agent
+final agent = await client.agents.get(fingerprint);
 ```
 
 ---
 
-## Build Everything at Once
+## Explorer
 
-Use Turborepo to build the entire monorepo in parallel:
+A **Next.js 14** dashboard for exploring agent identities, reputation scores, and trust graphs.
+
+### Pages
+
+| Route | Description |
+|-------|-------------|
+| `/` | Home — search agents, protocol overview |
+| `/agents/[fingerprint]` | Agent profile — identity, reputation breakdown, graph, activity |
+| `/graph` | Trust graph explorer — interactive 2D force graph with depth control |
+| `/dashboard` | Agent lookup with detail grid and reputation gauge |
+| `/create` | 3-step agent creation wizard |
+
+### Tech Stack
+
+- **React 18** + **Next.js 14** App Router
+- **Tailwind CSS** — dark theme with custom design system
+- **TanStack Query** — server state with 30s stale time
+- **Zustand** — lightweight global state
+- **react-force-graph-2d** — interactive trust graph visualization
+- **Lucide** — icon system
 
 ```bash
-# Build all packages (respects dependency graph)
-pnpm build
-
-# Run all type checks
-pnpm typecheck
-
-# Run all linters
-pnpm lint
-
-# Format code
-pnpm format
+cd packages/explorer
+pnpm dev   # → http://localhost:3000
 ```
 
 ---
 
-## Stopping Services
+## Database
+
+**PostgreSQL 15** with 6 core tables, all with Row Level Security enabled:
+
+```
+┌─────────────┐     ┌──────────────────┐     ┌─────────────┐
+│   agents    │────►│  interactions    │◄────│   agents    │
+│             │     │  (from → to)     │     │  (target)   │
+│ fingerprint │     └──────────────────┘     └─────────────┘
+│ owner_did   │
+│ state       │     ┌──────────────────┐
+│ reputation  │────►│ agent_reputation │
+│ metadata    │     │ 6 metrics +      │
+└──────┬──────┘     │ composite_score  │
+       │            └──────────────────┘
+       │
+       │            ┌──────────────────┐
+       └───────────►│   agent_kyc      │
+                    │ level 0-3        │
+                    │ status, expiry   │
+                    └──────────────────┘
+
+┌─────────────┐     ┌──────────────────┐
+│ graph_edges │     │    api_keys      │
+│ from → to   │     │ key_hash (SHA)   │
+│ weight      │     │ scopes, expiry   │
+└─────────────┘     └──────────────────┘
+```
+
+Migrations are in `packages/api/migrations/` (001 through 006).
+
+---
+
+## Subgraph
+
+[The Graph](https://thegraph.com) subgraph indexes on-chain events for fast querying:
+
+**Indexed Entities:**
+- `Agent` — creation, metadata, state
+- `Interaction` — agent-to-agent events
+- `StateTransition` — lifecycle changes
+- `ScoreUpdate` — reputation mutations
+- `Authentication` — SIWA events
+- `Dispute` — dispute/appeal records
+
+**Network:** Arbitrum Sepolia (testnet) / Arbitrum One (mainnet)
 
 ```bash
-# Stop Docker services
-docker compose -f docker/docker-compose.yml down
-
-# Stop with volume cleanup (deletes all data)
-docker compose -f docker/docker-compose.yml down -v
+cd packages/subgraph
+graph codegen
+graph build
+graph deploy --node https://api.thegraph.com/deploy/ aip/subgraph
 ```
 
 ---
 
-## Troubleshooting
+## Reputation System (KYA)
 
-### `forge` command not found
-Foundry installs to `~/.foundry/bin/`. Add it to your PATH:
-```bash
-export PATH="$HOME/.foundry/bin:$PATH"
+**Know Your Agent** — a composite score from 0 to 1000:
+
+| Metric | Weight | Source |
+|--------|--------|--------|
+| Task Success Rate | 0.30 | Verified task completions |
+| Trust Graph Score | 0.20 | Position in the trust network |
+| Interaction Volume | 0.15 | Total interaction count |
+| KYC Level | 0.15 | Off-chain verification (0/333/667/1000) |
+| Age Factor | 0.10 | Time since creation |
+| Fraud Absence | 0.10 | Clean dispute record |
+
+**Decay:** `score × e^(-0.01 × days_inactive)` — inactive agents lose reputation over time. On-chain computation uses a gas-efficient piecewise lookup table.
+
+---
+
+## CI/CD
+
+GitHub Actions pipeline with 4 parallel jobs:
+
+```yaml
+┌──────────────────┐  ┌──────────────────┐
+│ lint & typecheck │  │  build explorer  │
+│   (Node 20)      │  │   (Node 20)      │
+└──────────────────┘  └──────────────────┘
+
+┌──────────────────┐  ┌──────────────────┐
+│ test contracts   │  │  test packages   │
+│   (Foundry)      │  │ (Node + PG + Redis)
+│   89 tests       │  │                  │
+└──────────────────┘  └──────────────────┘
 ```
 
-### Port conflicts
-Default ports: API = `3001`, Explorer = `3000`, Postgres = `5432`, Redis = `6379`, IPFS = `5001`/`8080`. Change them in `.env` and `docker-compose.yml` if needed.
+Triggers on push/PR to `main` and `develop`.
 
-### Build errors in `@aip/shared`
-Always build shared first — other packages depend on its compiled output:
+---
+
+## Mainnet Deployment
+
+For production deployment on **Arbitrum One** (chain ID 42161):
+
 ```bash
-pnpm --filter @aip/shared build
+cp .env.production.example .env.production
+
+# Deploy with 48-hour TimelockController
+forge script script/DeployMainnet.s.sol \
+  --rpc-url https://arb1.arbitrum.io/rpc \
+  --broadcast \
+  --verify
 ```
 
-### `SUPABASE_SERVICE_KEY` required
-The API requires a Supabase service key for database access. For local development, set up [Supabase locally](https://supabase.com/docs/guides/self-hosting) or use a free Supabase cloud project.
+The mainnet deployment script:
+1. Deploys a `TimelockController` with 48-hour minimum delay
+2. Deploys all 5 contracts
+3. Grants inter-contract roles
+4. Transfers `DEFAULT_ADMIN_ROLE` to the timelock
+5. Deployer renounces all admin privileges
 
-### Python SDK install fails with "editable mode" error
-Upgrade pip: `pip install --upgrade pip` — hatchling requires pip >= 22 for editable installs.
+---
+
+## Scripts
+
+```bash
+# Development
+pnpm dev              # Start all dev servers
+pnpm build            # Build all packages
+pnpm test             # Run all test suites
+pnpm lint             # Lint all packages
+pnpm typecheck        # Type-check all packages
+pnpm format           # Format with Prettier
+
+# Contracts
+forge build           # Compile Solidity
+forge test -vvv       # Run contract tests
+forge snapshot        # Gas snapshots
+
+# Docker
+docker compose -f docker/docker-compose.yml up -d     # Start infra
+docker compose -f docker/docker-compose.yml down -v    # Tear down
+```
+
+---
+
+## Documentation
+
+| Document | Description |
+|----------|-------------|
+| [Getting Started](docs/GETTING_STARTED.md) | Full 12-step setup guide with troubleshooting |
+| [Architecture](docs/ARCHITECTURE.md) | Deep dive into all 7 subsystems, contracts, API, and security model |
+
+---
+
+## Toolchain
+
+| Tool | Version | Purpose |
+|------|---------|---------|
+| pnpm | 9.12.3 | Monorepo package management |
+| Turborepo | ^2.3.0 | Parallel builds and task caching |
+| TypeScript | ^5.7.0 | Strict mode, ES2022 target |
+| Foundry | nightly | Solidity compilation and testing |
+| Fastify | ^5.0.0 | REST API framework |
+| Next.js | 14.2 | Frontend framework (App Router) |
+| Viem | ^2.21.0 | Ethereum interactions |
+| The Graph | 1.0.0 | On-chain event indexing |
+| Docker Compose | Latest | Local infrastructure |
+
+---
+
+## Contributing
+
+1. Fork the repository
+2. Create a feature branch: `git checkout -b feature/my-feature`
+3. Install dependencies: `pnpm install`
+4. Make your changes
+5. Run tests: `pnpm test`
+6. Run linting: `pnpm lint && pnpm typecheck`
+7. Submit a pull request
+
+---
+
+## License
+
+MIT — see individual package licenses for details.
+
+---
+
+<p align="center">
+  <strong>Every AI Agent Deserves a Soul.</strong>
+</p>
