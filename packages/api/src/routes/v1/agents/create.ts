@@ -29,6 +29,9 @@ export async function createAgentRoute(app: FastifyInstance) {
           parameters?: Record<string, unknown>;
         };
         ownerDID: string;
+        ownerAddress?: string;
+        parentFingerprint?: string;
+        deviceId?: string;
         name?: string;
         description?: string;
       };
@@ -38,6 +41,9 @@ export async function createAgentRoute(app: FastifyInstance) {
           soulMd: body.soulMd,
           identityMd: body.identityMd,
           modelConfig: body.modelConfig,
+          ownerAddress: body.ownerAddress as `0x${string}` | undefined,
+          parentFingerprint: body.parentFingerprint as `0x${string}` | undefined,
+          deviceId: body.deviceId,
           name: body.name,
           description: body.description,
         },

@@ -76,6 +76,38 @@ contract AgentRegistry is SoulboundERC721, IAgentRegistry {
     }
 
     /// @inheritdoc IAgentRegistry
+    function createAgentFor(
+        address recipient,
+        bytes32 soulHash,
+        bytes32 identityHash,
+        bytes32 modelConfig,
+        string calldata ownerDID,
+        bytes32 salt,
+        string calldata metadataURI
+    ) external whenNotPaused returns (bytes32 fingerprint) {
+        if (recipient == address(0)) revert Errors.ZeroAddress();
+
+        // Validate inputs
+        FingerprintLib.validateInputs(soulHash, identityHash, modelConfig, ownerDID, salt);
+        DIDValidator.validate(ownerDID);
+
+        // Generate fingerprint
+        fingerprint = FingerprintLib.generate(soulHash, identityHash, modelConfig, ownerDID, salt);
+
+        // Mint NFT to the recipient (operator) — not msg.sender
+        uint256 tokenId = uint256(fingerprint);
+        _mint(recipient, tokenId);
+
+        // Compute TBA address
+        address tbaAddress = _computeTBAAddress(tokenId);
+
+        // Store fingerprint data
+        agentIdentity.storeFingerprint(fingerprint, soulHash, identityHash, modelConfig, ownerDID, tbaAddress, metadataURI);
+
+        emit Events.AgentCreated(fingerprint, recipient, ownerDID, tbaAddress, tokenId);
+    }
+
+    /// @inheritdoc IAgentRegistry
     function getAgent(bytes32 fingerprint) external view returns (IAgentIdentity.AgentData memory data) {
         return agentIdentity.getAgent(fingerprint);
     }

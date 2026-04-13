@@ -1,0 +1,72 @@
+export const AgentRegistryABI = [
+  {
+    type: 'function',
+    name: 'createAgent',
+    inputs: [
+      { name: 'soulHash', type: 'bytes32' },
+      { name: 'identityHash', type: 'bytes32' },
+      { name: 'modelConfig', type: 'bytes32' },
+      { name: 'ownerDID', type: 'string' },
+      { name: 'salt', type: 'bytes32' },
+      { name: 'metadataURI', type: 'string' },
+    ],
+    outputs: [{ name: 'fingerprint', type: 'bytes32' }],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    name: 'createAgentFor',
+    inputs: [
+      { name: 'recipient', type: 'address' },
+      { name: 'soulHash', type: 'bytes32' },
+      { name: 'identityHash', type: 'bytes32' },
+      { name: 'modelConfig', type: 'bytes32' },
+      { name: 'ownerDID', type: 'string' },
+      { name: 'salt', type: 'bytes32' },
+      { name: 'metadataURI', type: 'string' },
+    ],
+    outputs: [{ name: 'fingerprint', type: 'bytes32' }],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    name: 'getAgent',
+    inputs: [{ name: 'fingerprint', type: 'bytes32' }],
+    outputs: [
+      {
+        name: 'data',
+        type: 'tuple',
+        components: [
+          { name: 'fingerprint', type: 'bytes32' },
+          { name: 'soulHash', type: 'bytes32' },
+          { name: 'identityHash', type: 'bytes32' },
+          { name: 'modelConfig', type: 'bytes32' },
+          { name: 'createdAt', type: 'uint64' },
+          { name: 'state', type: 'uint8' },
+          { name: 'tbaAddress', type: 'address' },
+          { name: 'ownerDID', type: 'string' },
+          { name: 'metadataURI', type: 'string' },
+        ],
+      },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    name: 'getAgentsByOwner',
+    inputs: [{ name: 'owner', type: 'address' }],
+    outputs: [{ name: 'fingerprints', type: 'bytes32[]' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'event',
+    name: 'AgentCreated',
+    inputs: [
+      { name: 'fingerprint', type: 'bytes32', indexed: true },
+      { name: 'owner', type: 'address', indexed: true },
+      { name: 'ownerDID', type: 'string', indexed: false },
+      { name: 'tbaAddress', type: 'address', indexed: false },
+      { name: 'tokenId', type: 'uint256', indexed: false },
+    ],
+  },
+] as const;

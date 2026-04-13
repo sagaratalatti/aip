@@ -12,5 +12,8 @@ export * from './constants/contracts.js';
 export * from './constants/reputation.js';
 export * from './constants/lifecycle.js';
 
+// Utils
+export * from './utils/did.js';
+
 // Errors
 export * from './errors/codes.js';

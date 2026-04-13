@@ -191,6 +191,92 @@ export class GraphService {
     await this.cache.invalidate(`graph:${toFingerprint}:*`);
   }
 
+  /**
+   * Record a SPAWNED_BY relationship between a child agent and its parent.
+   * This creates a directed edge: child --SPAWNED_BY--> parent.
+   */
+  async logSpawning(
+    childFingerprint: string,
+    parentFingerprint: string,
+    metadata?: Record<string, unknown>,
+  ): Promise<void> {
+    await this.supabase.from('graph_edges').insert({
+      from_node: childFingerprint,
+      from_type: 'agent',
+      to_node: parentFingerprint,
+      to_type: 'agent',
+      edge_type: 'SPAWNED_BY',
+      weight: 1.0,
+      metadata,
+    });
+
+    await this.cache.invalidate(`graph:${childFingerprint}:*`);
+    await this.cache.invalidate(`graph:${parentFingerprint}:*`);
+  }
+
+  /**
+   * Record an OWNED_BY relationship between an agent and its device/owner.
+   * This creates a directed edge: agent --OWNED_BY--> device/owner DID.
+   * The owner node is created as a 'human' node type.
+   */
+  async logOwnership(
+    agentFingerprint: string,
+    ownerDID: string,
+    metadata?: Record<string, unknown>,
+  ): Promise<void> {
+    await this.supabase.from('graph_edges').insert({
+      from_node: agentFingerprint,
+      from_type: 'agent',
+      to_node: ownerDID,
+      to_type: 'human',
+      edge_type: 'OWNED_BY',
+      weight: 1.0,
+      metadata,
+    });
+
+    await this.cache.invalidate(`graph:${agentFingerprint}:*`);
+  }
+
+  /**
+   * Get all agents spawned by a parent agent (direct children).
+   */
+  async getSpawnedAgents(parentFingerprint: string): Promise<string[]> {
+    const { data } = await this.supabase
+      .from('graph_edges')
+      .select('from_node')
+      .eq('to_node', parentFingerprint)
+      .eq('edge_type', 'SPAWNED_BY');
+
+    return (data || []).map((row) => row.from_node);
+  }
+
+  /**
+   * Get the parent agent of a spawned agent (if any).
+   */
+  async getParentAgent(childFingerprint: string): Promise<string | null> {
+    const { data } = await this.supabase
+      .from('graph_edges')
+      .select('to_node')
+      .eq('from_node', childFingerprint)
+      .eq('edge_type', 'SPAWNED_BY')
+      .single();
+
+    return data?.to_node || null;
+  }
+
+  /**
+   * Get all agents owned by a device/owner DID.
+   */
+  async getAgentsByDeviceDID(ownerDID: string): Promise<string[]> {
+    const { data } = await this.supabase
+      .from('graph_edges')
+      .select('from_node')
+      .eq('to_node', ownerDID)
+      .eq('edge_type', 'OWNED_BY');
+
+    return (data || []).map((row) => row.from_node);
+  }
+
   private async getAgentNode(fingerprint: string): Promise<GraphNode | null> {
     const { data } = await this.supabase
       .from('agents')

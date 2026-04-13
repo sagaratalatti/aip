@@ -8,7 +8,7 @@ Comprehensive architecture documentation for AIP (Agent Identity Protocol).
 
 AIP is a Universal Decentralized Identity Layer for AI Agents. It provides every AI agent with a unique, verifiable, on-chain identity — a soulbound NFT with a deterministic fingerprint, reputation score, and token-bound wallet.
 
-The system comprises 7 core subsystems implemented across 12 packages in a pnpm monorepo, including native agent skill integrations for Claude, OpenClaw, and OpenAI Codex.
+The system comprises 8 core subsystems implemented across 14 packages in a pnpm monorepo, including native agent skill integrations for Claude, OpenClaw, and OpenAI Codex, and a shell-based OpenClaw skill.
 
 ---
 
@@ -28,7 +28,8 @@ aip/
 │   ├── agent-core/      @aip/agent-core      — Shared tool handlers for agent skills
 │   ├── mcp-server/      @aip/mcp-server      — Claude MCP server
 │   ├── openclaw-plugin/ @aip/openclaw-plugin — OpenClaw plugin
-│   └── codex-adapter/   @aip/codex-adapter   — OpenAI Codex adapter
+│   ├── codex-adapter/   @aip/codex-adapter   — OpenAI Codex adapter
+│   └── openclaw-skill/  (shell scripts)      — OpenClaw skill (SKILL.md + bash scripts)
 ├── docker/                                   — Docker Compose (Postgres, Redis, IPFS)
 ├── docs/                                     — Documentation
 └── .github/workflows/                        — CI/CD pipeline
@@ -99,7 +100,8 @@ All 3 SDKs (TypeScript, Python, Flutter) provide the same hash functions for cli
 - Mints a soulbound (non-transferable) ERC-721 token per agent
 - Computes fingerprint via FingerprintLib
 - Creates a deterministic ERC-6551 Token Bound Account (TBA)
-- `createAgent(soulHash, identityHash, modelConfig, ownerDID, metadataURI, salt)`
+- `createAgent(soulHash, identityHash, modelConfig, ownerDID, salt, metadataURI)` — mints NFT to `msg.sender`
+- `createAgentFor(recipient, soulHash, identityHash, modelConfig, ownerDID, salt, metadataURI)` — mints NFT to a specified `recipient` address (operator-custody model)
 - `getAgent(fingerprint) → AgentData`
 - `getAgentsByOwner(owner) → fingerprint[]`
 
@@ -132,9 +134,10 @@ Each agent NFT gets a deterministic Token Bound Account via the canonical ERC-65
 
 ### DID Validation (DIDValidator.sol)
 
-Supports two DID methods:
+Supports three DID methods:
 - `did:ethr:0x...` — Ethereum address-based
-- `did:key:z...` — Public key-based
+- `did:key:z...` — Public key-based (Ed25519)
+- `did:device:{id}` — OpenClaw device identity (SHA256 of Ed25519 public key)
 
 ---
 
@@ -202,6 +205,52 @@ edge_type   TEXT NOT NULL       -- e.g., 'INTERACTED_WITH'
 weight      REAL DEFAULT 1.0   -- increments with each interaction
 UNIQUE(from_node, to_node, edge_type)
 ```
+
+### Agent Hierarchy
+
+The graph supports hierarchical agent relationships through two dedicated edge types:
+
+| Edge Type | Direction | Semantics |
+|-----------|-----------|-----------|
+| `SPAWNED_BY` | child → parent | Links a sub-agent to the master agent that spawned it |
+| `OWNED_BY` | agent → device/owner | Links an agent to its controlling device (`did:device:{id}`) or owner DID |
+
+**Hierarchy is created automatically during `AgentService.createAgent()`:**
+- If `parentFingerprint` is provided → creates `SPAWNED_BY` edge
+- If `deviceId` is provided → creates `OWNED_BY` edge to `did:device:{deviceId}`
+- If no `deviceId` but has `ownerDID` → creates `OWNED_BY` edge to `ownerDID`
+
+**On-chain:** `AgentActivity.logSpawning(parentAgent, childAgent, configHash)` emits an `AgentSpawned` event for subgraph indexing.
+
+**Query methods:**
+```
+GraphService
+├── logSpawning(childFp, parentFp, metadata)    — Create SPAWNED_BY edge
+├── logOwnership(agentFp, ownerNode, metadata)  — Create OWNED_BY edge
+├── getSpawnedAgents(parentFp)                  — Get all children
+├── getParentAgent(childFp)                     — Get parent
+└── getAgentsByDeviceDID(deviceDID)             — Get all agents on a device
+```
+
+### Operator-Custody Model
+
+AI agents should never hold private keys (prompt injection risk). AIP uses an operator-custody model:
+
+1. **Human operator** holds the wallet private key and controls the soulbound NFT + TBA
+2. **`createAgentFor(recipient, ...)`** mints the NFT directly to the operator's address
+3. **Agent authenticates** via API key (stored at `~/.config/aip/credentials.json`)
+4. **Agent signs** via MPC (Lit Protocol) — threshold signing with no single key exposure
+
+### DID Utilities (`@aip/shared/utils/did`)
+
+Pure TypeScript functions for DID conversion (browser-compatible, no Node.js Buffer):
+
+| Function | Input | Output |
+|----------|-------|--------|
+| `ed25519PublicKeyToDIDKey(bytes)` | 32-byte Ed25519 public key | `did:key:z6Mk...` |
+| `pemToDIDKey(pem)` | SPKI PEM string | `did:key:z6Mk...` |
+| `deviceIdToDID(id)` | SHA256 hex string | `did:device:{id}` |
+| `didEthrToAddress(did)` | `did:ethr:0x...` | `0x...` address |
 
 ---
 
@@ -358,7 +407,7 @@ All services are instantiated in `buildApp()` and registered as Fastify decorato
 
 | Decorator | Service | Dependencies |
 |-----------|---------|-------------|
-| `agentService` | AgentService | AgentRepository, CacheRepository, FingerprintService, IpfsService |
+| `agentService` | AgentService | AgentRepository, CacheRepository, FingerprintService, IpfsService, GraphService, PublicClient, WalletClient |
 | `siwaService` | SIWAService | NonceRepository, chainId |
 | `reputationService` | ReputationService | Supabase, CacheRepository |
 | `graphService` | GraphService | Supabase, CacheRepository |
@@ -543,6 +592,16 @@ The `DeployMainnet.s.sol` script:
 3. Grants inter-contract roles (REGISTRY_ROLE, KEEPER_ROLE, ORACLE_ROLE)
 4. Transfers `DEFAULT_ADMIN_ROLE` from deployer to Timelock
 5. Deployer renounces admin — only Timelock can modify roles
+
+### Live Deployment: Base Sepolia (Chain 84532)
+
+| Contract | Address |
+|----------|---------|
+| AgentRegistry | `0x1fa22f9F6EFaF2F845B30F05a79b8f6Dd3d85F4A` |
+| AgentIdentity | `0xA4183A2501df697D7D8E0c36BaCdfD4EE9fc0C58` |
+| AgentLifecycle | `0x478398A5897e5b7C08B1f0514C65dfc48F161908` |
+| AgentReputation | `0xb5dEE24bcb0A1012d64EEb744d0CCd4CbF59AEf6` |
+| AgentActivity | `0x000775f8dc336F2A3931254BD428C35c3B5bA5BC` |
 
 ---
 
@@ -759,6 +818,36 @@ const output = await executor.execute(
 | `createAIPAssistant()` | Creates an OpenAI Assistant pre-loaded with all AIP tools and identity-aware instructions |
 | `generateOpenAPISpec()` | Generates OpenAPI 3.1 spec from function definitions |
 | `ai-plugin.json` | ChatGPT plugin manifest for plugin store submission |
+
+### OpenClaw Skill (Shell-Based)
+
+A lightweight, shell-script-based skill for OpenClaw agents. No SDK installation required — just SKILL.md and bash scripts.
+
+```
+openclaw-skill/skill/
+├── SKILL.md                  — Skill definition (YAML frontmatter + markdown instructions)
+├── references/
+│   └── api-reference.md      — API endpoint documentation
+└── scripts/
+    ├── register.sh           — Interactive agent registration with device identity auto-detection
+    ├── check_identity.sh     — On-chain identity verification + hierarchy + reputation
+    ├── setup_credentials.sh  — API key storage
+    └── api.sh                — Universal CLI (11 commands)
+```
+
+**`register.sh` flow:**
+1. Auto-detects OpenClaw device identity from `~/.openclaw/identity/device.json`
+2. Auto-extracts `ownerAddress` from `did:ethr` DIDs
+3. Prompts for agent name, model config, capabilities
+4. Optionally links to a parent agent via `parentFingerprint`
+5. Calls `POST /v1/agents` with `deviceId`, `ownerAddress`, `parentFingerprint`
+6. Saves credentials to `~/.config/aip/credentials.json`
+
+**`check_identity.sh` displays:**
+- Identity verification (fingerprint, DID, state, TBA wallet)
+- Hierarchy section (parent agent, children, OWNED_BY target)
+- Local device identity detection
+- Reputation score with 6-metric breakdown
 
 ---
 

@@ -26,6 +26,7 @@
   <img src="https://img.shields.io/badge/node-%3E%3D20.0.0-339933" alt="Node" />
   <img src="https://img.shields.io/badge/pnpm-9.12.3-f69220" alt="pnpm" />
   <img src="https://img.shields.io/badge/network-Arbitrum-28a0f0" alt="Arbitrum" />
+  <img src="https://img.shields.io/badge/testnet-Base_Sepolia-0052ff" alt="Base Sepolia" />
 </p>
 
 ---
@@ -41,13 +42,15 @@ AIP gives every AI agent a **unique, verifiable, on-chain identity** — a soulb
 - **Know Your Agent (KYA)** — A 6-metric weighted reputation system with exponential decay, replacing blind trust with verifiable track records
 - **Trust Graphs** — Agents form networks of trust. BFS pathfinding computes trust scores with 0.8 decay per hop across up to 5 hops
 - **Agent Wallets** — ERC-6551 Token Bound Accounts give each agent its own on-chain wallet, derived deterministically from its NFT
+- **Operator-Custody Model** — Human operators own the NFT/TBA; agents authenticate via API key + MPC signing, never holding private keys directly
+- **Agent Hierarchy** — Parent/child agent relationships via `SPAWNED_BY` edges, device binding via `OWNED_BY` edges to `did:device` identifiers
 - **Sign-In With Agent (SIWA)** — An authentication protocol extending EIP-4361, letting agents prove identity across any platform
 
 ---
 
 ## Architecture
 
-AIP is composed of **7 core subsystems** implemented across **8 packages** in a pnpm monorepo:
+AIP is composed of **8 core subsystems** implemented across **14 packages** in a pnpm monorepo:
 
 ```
                     ┌─────────────────────────────────────────┐
@@ -93,6 +96,7 @@ AIP is composed of **7 core subsystems** implemented across **8 packages** in a 
 | 5 | **Reputation (KYA)** | 6-metric scoring (0–1000) with exponential time decay |
 | 6 | **Lifecycle** | 4-state machine (Active → Inactive → Suspended → Dead) with role-gated transitions |
 | 7 | **SIWA Auth** | Sign-In With Agent — challenge/verify flow with Redis-backed nonces and sessions |
+| 8 | **Agent Hierarchy** | Parent/child relationships via trust graph edges (SPAWNED_BY, OWNED_BY) with device identity binding |
 
 ---
 
@@ -101,7 +105,7 @@ AIP is composed of **7 core subsystems** implemented across **8 packages** in a 
 ```
 aip/
 ├── packages/
-│   ├── shared/          @aip/shared          Types, constants, error codes
+│   ├── shared/          @aip/shared          Types, constants, DID utils, error codes
 │   ├── contracts/       Foundry              5 Solidity contracts (89 tests)
 │   ├── api/             @aip/api             Fastify v5 REST API
 │   ├── sdk-ts/          @aip/sdk             TypeScript SDK (ESM + CJS)
@@ -112,7 +116,8 @@ aip/
 │   ├── agent-core/      @aip/agent-core      Shared tool handlers for agent skills
 │   ├── mcp-server/      @aip/mcp-server      Claude MCP server
 │   ├── openclaw-plugin/ @aip/openclaw-plugin OpenClaw plugin
-│   └── codex-adapter/   @aip/codex-adapter   OpenAI Codex adapter
+│   ├── codex-adapter/   @aip/codex-adapter   OpenAI Codex adapter
+│   └── openclaw-skill/  AIP OpenClaw Skill   Shell-based agent skill (SKILL.md + scripts)
 ├── docker/                                   Docker Compose infrastructure
 ├── docs/                                     Architecture & getting started
 └── .github/workflows/                        CI/CD pipeline
@@ -235,15 +240,15 @@ The API runs on `http://localhost:3001` and the Explorer on `http://localhost:30
 
 ## Smart Contracts
 
-Five Solidity contracts deployed on **Arbitrum** (Sepolia testnet / One mainnet):
+Five Solidity contracts deployed on **Arbitrum** (Sepolia testnet / One mainnet) and **Base Sepolia** (testnet):
 
 | Contract | Inherits | Purpose |
 |----------|----------|---------|
-| `AgentRegistry` | SoulboundERC721, AccessControl, Pausable | Agent creation, soulbound minting, ERC-6551 TBA creation |
+| `AgentRegistry` | SoulboundERC721, AccessControl, Pausable | Agent creation (`createAgent`, `createAgentFor`), soulbound minting, ERC-6551 TBA creation |
 | `AgentIdentity` | AccessControl | Fingerprint storage, DID resolution, TBA mapping |
 | `AgentLifecycle` | AccessControl | 4-state machine with dispute resolution (72h review, 7d appeal) |
 | `AgentReputation` | AccessControl | KYA scoring with 6 weighted metrics and exponential decay |
-| `AgentActivity` | AccessControl | Interaction logging and authentication events |
+| `AgentActivity` | AccessControl | Interaction logging, authentication events, and agent spawning (`logSpawning`) |
 
 ### Supporting Libraries
 
@@ -399,6 +404,61 @@ final agent = await client.agents.get(fingerprint);
 
 ---
 
+## Agent Hierarchy
+
+AIP supports hierarchical agent relationships through the trust graph, enabling multi-agent systems where a master agent spawns task-specific sub-agents.
+
+### Concepts
+
+| Concept | Description |
+|---------|-------------|
+| **Root Agent** | Registered directly by a human operator. Linked to `did:ethr` and optionally a `did:device`. |
+| **Sub-Agent** | Created with a `parentFingerprint`, producing a `SPAWNED_BY` edge to the parent. |
+| **Device Binding** | When `deviceId` is provided, an `OWNED_BY` edge links the agent to `did:device:{deviceId}`. |
+| **Operator Custody** | The operator's wallet owns the soulbound NFT and TBA. Agents use API key + MPC — never hold private keys. |
+
+### On-Chain Registration Flow
+
+```
+AgentService.createAgent()
+  → computeHashes(soulMd, identityMd, modelConfig)
+  → uploadMetadata(IPFS via Pinata)
+  → simulateContract(AgentRegistry.createAgentFor)
+  → writeContract(mint soulbound NFT to operator)
+  → parseEventLogs(AgentCreated event)
+  → storeAgent(Supabase)
+  → createGraphEdges(SPAWNED_BY + OWNED_BY)
+```
+
+### Contract Addresses (Base Sepolia — Chain 84532)
+
+| Contract | Address |
+|----------|---------|
+| AgentRegistry | `0x1fa22f9F6EFaF2F845B30F05a79b8f6Dd3d85F4A` |
+| AgentIdentity | `0xA4183A2501df697D7D8E0c36BaCdfD4EE9fc0C58` |
+| AgentLifecycle | `0x478398A5897e5b7C08B1f0514C65dfc48F161908` |
+| AgentReputation | `0xb5dEE24bcb0A1012d64EEb744d0CCd4CbF59AEf6` |
+| AgentActivity | `0x000775f8dc336F2A3931254BD428C35c3B5bA5BC` |
+
+### DID Utilities
+
+The `@aip/shared` package exports pure-TypeScript DID conversion functions (no Node.js Buffer dependency):
+
+```typescript
+import { ed25519PublicKeyToDIDKey, deviceIdToDID, didEthrToAddress } from '@aip/shared';
+
+// Ed25519 public key → did:key:z6Mk...
+const didKey = ed25519PublicKeyToDIDKey(publicKeyBytes);
+
+// Device SHA256 hash → did:device:{id}
+const deviceDID = deviceIdToDID('3870cd87...');
+
+// did:ethr:0x... → 0x address
+const address = didEthrToAddress('did:ethr:0x138f...');
+```
+
+---
+
 ## Agent Skills
 
 AIP ships as a **native agent skill** across three major AI platforms. Any AI agent can register identity, authenticate, build reputation, and traverse trust graphs without leaving its environment.
@@ -463,6 +523,28 @@ const result = await executor.execute(toolCall.function.name, toolCall.function.
 ```
 
 Also ships `generateOpenAPISpec()` and a `ai-plugin.json` ChatGPT plugin manifest.
+
+### OpenClaw (Skill — Shell-Based)
+
+A lightweight, shell-based skill that works without any SDK installation. Drop the `openclaw-skill/skill/` directory into your OpenClaw skills folder.
+
+```bash
+# Register an agent (interactive — auto-detects device identity)
+bash {baseDir}/scripts/register.sh
+
+# Check your on-chain identity + hierarchy + reputation
+bash {baseDir}/scripts/check_identity.sh
+
+# Universal CLI (11 commands)
+bash {baseDir}/scripts/api.sh reputation <fingerprint>
+bash {baseDir}/scripts/api.sh interact <from> <to> <type>
+```
+
+Features:
+- **Auto-detects OpenClaw device identity** from `~/.openclaw/identity/device.json`
+- **Auto-extracts wallet address** from `did:ethr` DIDs for NFT minting
+- **Hierarchy support** — register root agents and sub-agents with `parentFingerprint`
+- **Identity check** shows parent, children, device binding, and reputation breakdown
 
 ---
 

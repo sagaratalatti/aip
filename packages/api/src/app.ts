@@ -11,6 +11,8 @@ import { NonceRepository } from './repositories/NonceRepository.js';
 import { AgentService } from './services/AgentService.js';
 import { FingerprintService } from './services/FingerprintService.js';
 import { IpfsService } from './services/IpfsService.js';
+import { createClients } from './config/chains.js';
+import { CONTRACT_ADDRESSES } from '@aip/shared';
 import { SIWAService } from './services/SIWAService.js';
 import { ReputationService } from './services/ReputationService.js';
 import { GraphService } from './services/GraphService.js';
@@ -106,11 +108,43 @@ export async function buildApp(config: Env) {
     config.PINATA_SECRET_KEY,
     config.PINATA_GATEWAY_URL,
   );
-  const agentService = new AgentService(agentRepo, cacheRepo, fingerprintService, ipfsService);
+  // Initialize viem clients for on-chain interactions
+  const chainKeyMap: Record<number, keyof typeof CONTRACT_ADDRESSES> = {
+    42161: 'arbitrumOne',
+    421614: 'arbitrumSepolia',
+    84532: 'baseSepolia',
+    31337: 'localhost',
+  };
+  const chainKey = chainKeyMap[config.CHAIN_ID];
+  const contracts = chainKey ? CONTRACT_ADDRESSES[chainKey] : undefined;
+  const { publicClient, walletClient } = createClients(
+    config.CHAIN_ID,
+    config.RPC_URL,
+    config.DEPLOYER_PRIVATE_KEY,
+  );
+
+  const registryAddress = contracts?.agentRegistry !== '0x0000000000000000000000000000000000000000'
+    ? contracts?.agentRegistry
+    : undefined;
+
+  if (registryAddress && walletClient) {
+    app.log.info(
+      { chain: config.CHAIN_ID, registry: registryAddress },
+      'On-chain agent registration enabled',
+    );
+  } else {
+    app.log.warn('On-chain agent registration disabled (no wallet or no deployed contracts)');
+  }
+
+  const graphService = new GraphService(supabase, cacheRepo);
+
+  const agentService = new AgentService(
+    agentRepo, cacheRepo, fingerprintService, ipfsService, graphService,
+    publicClient, walletClient, registryAddress,
+  );
   const siwaService = new SIWAService(nonceRepo, config.CHAIN_ID);
   const sessionRepo = new SessionRepository(redis);
   const reputationService = new ReputationService(supabase, cacheRepo);
-  const graphService = new GraphService(supabase, cacheRepo);
   const mpcService = new MpcService(config.LIT_NETWORK);
   await mpcService.initialize();
   const kycService = new KycService(supabase, cacheRepo);

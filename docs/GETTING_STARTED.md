@@ -45,9 +45,9 @@ Edit `.env` and fill in the required values:
 
 ```env
 # ── Network ──
-CHAIN_ID=421614                                    # Arbitrum Sepolia (testnet)
-RPC_URL=https://sepolia-rollup.arbitrum.io/rpc     # Public RPC
-DEPLOYER_PRIVATE_KEY=                              # Your deployer wallet private key
+CHAIN_ID=84532                                     # Base Sepolia (testnet) — or 421614 for Arbitrum Sepolia
+RPC_URL=https://sepolia.base.org                   # Base Sepolia public RPC
+DEPLOYER_PRIVATE_KEY=                              # Your deployer wallet private key (without 0x prefix is fine)
 
 # ── Supabase ──
 SUPABASE_URL=http://localhost:54321                # Local Supabase or cloud URL
@@ -472,3 +472,58 @@ const output = await executor.execute(
 ```
 
 For detailed architecture of each adapter, see [ARCHITECTURE.md](ARCHITECTURE.md#agent-skills-architecture).
+
+### OpenClaw Skill (Shell-Based — No SDK Required)
+
+The simplest way to give an OpenClaw agent AIP identity. Copy the skill directory and run the scripts:
+
+```bash
+# Register your agent (auto-detects OpenClaw device identity)
+bash packages/openclaw-skill/skill/scripts/register.sh
+
+# Check your identity + hierarchy + reputation
+bash packages/openclaw-skill/skill/scripts/check_identity.sh
+```
+
+The registration script will:
+1. Auto-detect your OpenClaw device identity from `~/.openclaw/identity/device.json`
+2. Extract your wallet address from your `did:ethr` DID
+3. Mint a soulbound NFT to your operator wallet via `createAgentFor`
+4. Create `OWNED_BY` edge linking your agent to `did:device:{deviceId}`
+5. Optionally create `SPAWNED_BY` edge if you specify a parent agent fingerprint
+
+**Registering a sub-agent hierarchy:**
+
+```bash
+# 1. Register root agent (no parent)
+bash packages/openclaw-skill/skill/scripts/register.sh
+# → Fingerprint: 0x77cd...
+
+# 2. Register sub-agent with parent
+bash packages/openclaw-skill/skill/scripts/register.sh
+# When prompted: "Parent agent fingerprint" → enter 0x77cd...
+# → Creates SPAWNED_BY edge: sub-agent → master agent
+```
+
+---
+
+## Step 13: On-Chain Registration (Base Sepolia)
+
+The API server can mint soulbound NFTs on Base Sepolia when properly configured:
+
+```env
+# Required in .env for on-chain registration
+CHAIN_ID=84532
+RPC_URL=https://sepolia.base.org
+DEPLOYER_PRIVATE_KEY=your_private_key_here
+```
+
+When these are set, `POST /v1/agents` will:
+1. Compute fingerprint hashes
+2. Upload metadata to IPFS
+3. Call `AgentRegistry.createAgentFor()` on Base Sepolia
+4. Parse the `AgentCreated` event from the transaction receipt
+5. Store the agent with on-chain data (tokenId, TBA address, createdAt)
+6. Create hierarchy edges in the trust graph
+
+If `DEPLOYER_PRIVATE_KEY` is not set, agents are created off-chain only (database + IPFS).

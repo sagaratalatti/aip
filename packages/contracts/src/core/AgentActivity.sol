@@ -57,6 +57,23 @@ contract AgentActivity is IAgentActivity, AccessControl {
     }
 
     /// @inheritdoc IAgentActivity
+    function logSpawning(bytes32 parentAgent, bytes32 childAgent, bytes32 configHash)
+        external
+        onlyRole(Constants.REGISTRY_ROLE)
+    {
+        if (!agentIdentity.agentExists(parentAgent)) revert Errors.AgentNotFound(parentAgent);
+        if (!agentIdentity.agentExists(childAgent)) revert Errors.AgentNotFound(childAgent);
+
+        lastActivityTimestamp[parentAgent] = block.timestamp;
+        lastActivityTimestamp[childAgent] = block.timestamp;
+
+        interactionCountMap[parentAgent]++;
+        interactionCountMap[childAgent]++;
+
+        emit Events.AgentSpawned(parentAgent, childAgent, configHash, block.timestamp);
+    }
+
+    /// @inheritdoc IAgentActivity
     function getLastActivity(bytes32 fingerprint) external view returns (uint256 timestamp) {
         return lastActivityTimestamp[fingerprint];
     }

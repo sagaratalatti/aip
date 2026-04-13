@@ -35,6 +35,9 @@ export interface CreateAgentInput {
   soulMd: string;
   identityMd: string;
   modelConfig: ModelConfig;
+  ownerAddress?: `0x${string}`;
+  parentFingerprint?: `0x${string}`;
+  deviceId?: string;
   name?: string;
   description?: string;
 }

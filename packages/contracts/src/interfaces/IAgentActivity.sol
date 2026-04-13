@@ -16,6 +16,12 @@ interface IAgentActivity {
     /// @param scope The authentication scope
     function logAuthentication(bytes32 agent, string calldata serviceDID, string calldata scope) external;
 
+    /// @notice Log a spawning event (parent creates child agent)
+    /// @param parentAgent The parent agent's fingerprint
+    /// @param childAgent The child agent's fingerprint
+    /// @param configHash Hash of the spawning configuration
+    function logSpawning(bytes32 parentAgent, bytes32 childAgent, bytes32 configHash) external;
+
     /// @notice Get the last activity timestamp for an agent
     /// @param fingerprint The agent's fingerprint
     /// @return timestamp The last activity timestamp

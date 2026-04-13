@@ -11,7 +11,10 @@ export const CreateAgentBody = Type.Object({
     capabilities: Type.Array(Type.String()),
     parameters: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
   }),
-  ownerDID: Type.String({ minLength: 8, pattern: '^did:(ethr|key):' }),
+  ownerDID: Type.String({ minLength: 8, pattern: '^did:' }),
+  ownerAddress: Type.Optional(Type.String({ pattern: '^0x[a-fA-F0-9]{40}$' })),
+  parentFingerprint: Type.Optional(Type.String({ pattern: '^0x[a-fA-F0-9]{64}$' })),
+  deviceId: Type.Optional(Type.String()),
   name: Type.Optional(Type.String()),
   description: Type.Optional(Type.String()),
 });

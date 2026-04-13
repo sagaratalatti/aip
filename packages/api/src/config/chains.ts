@@ -1,10 +1,11 @@
 import { createPublicClient, createWalletClient, http, type Chain } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { arbitrum, arbitrumSepolia, foundry } from 'viem/chains';
+import { arbitrum, arbitrumSepolia, baseSepolia, foundry } from 'viem/chains';
 
 const CHAIN_MAP: Record<number, Chain> = {
   42161: arbitrum,
   421614: arbitrumSepolia,
+  84532: baseSepolia,
   31337: foundry,
 };
 
@@ -24,7 +25,9 @@ export function createClients(chainId: number, rpcUrl: string, privateKey?: stri
     ? createWalletClient({
         chain,
         transport,
-        account: privateKeyToAccount(privateKey as `0x${string}`),
+        account: privateKeyToAccount(
+          (privateKey.startsWith('0x') ? privateKey : `0x${privateKey}`) as `0x${string}`,
+        ),
       })
     : undefined;
 
