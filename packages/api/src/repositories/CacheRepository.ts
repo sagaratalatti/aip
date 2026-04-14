@@ -10,7 +10,9 @@ export class CacheRepository {
   }
 
   async set<T>(key: string, value: T, ttlSeconds: number): Promise<void> {
-    await this.redis.setex(key, ttlSeconds, JSON.stringify(value));
+    await this.redis.setex(key, ttlSeconds, JSON.stringify(value, (_, v) =>
+      typeof v === 'bigint' ? v.toString() : v,
+    ));
   }
 
   async invalidate(pattern: string): Promise<void> {

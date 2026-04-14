@@ -65,7 +65,7 @@ export async function buildApp(config: Env) {
 
   // CORS
   await app.register(cors, {
-    origin: config.API_CORS_ORIGIN.split(','),
+    origin: [...config.API_CORS_ORIGIN.split(','), 'http://localhost:3004'],
     methods: ['GET', 'POST', 'PUT', 'DELETE'],
   });
 
