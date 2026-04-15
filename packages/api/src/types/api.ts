@@ -58,5 +58,30 @@ export const ErrorResponse = Type.Object({
   }),
 });
 
+export const KYCVerifyBody = Type.Object({
+  fingerprint: Type.String({ pattern: '^0x[a-fA-F0-9]{64}$' }),
+});
+
+export const KYCResponse = Type.Object({
+  fingerprint: Type.String(),
+  emailVerified: Type.Boolean(),
+  googleVerified: Type.Boolean(),
+  xVerified: Type.Boolean(),
+  instagramVerified: Type.Boolean(),
+  coinbaseVerified: Type.Boolean(),
+  stakedAmount: Type.String(),
+  slashed: Type.Boolean(),
+  kycScore: Type.Number(),
+  kycLevel: Type.Number(),
+});
+
+export const KYCVerifyResponse = Type.Object({
+  fingerprint: Type.String(),
+  verificationType: Type.Number(),
+  kycScore: Type.Number(),
+  kycLevel: Type.Number(),
+  txHash: Type.Optional(Type.String()),
+});
+
 export type CreateAgentBodyType = Static<typeof CreateAgentBody>;
 export type FingerprintParamType = Static<typeof FingerprintParam>;
