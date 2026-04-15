@@ -101,4 +101,12 @@ export class AgentRepository {
       .eq('fingerprint', fingerprint);
     if (error) throw error;
   }
+
+  async updateKYCScore(fingerprint: string, kycScore: number, kycLevel: number): Promise<void> {
+    const { error } = await this.supabase
+      .from('agents')
+      .update({ kyc_score: kycScore, kyc_level: kycLevel, updated_at: new Date().toISOString() })
+      .eq('fingerprint', fingerprint);
+    if (error) throw error;
+  }
 }
