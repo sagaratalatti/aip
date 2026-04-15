@@ -12,6 +12,8 @@ export interface AgentIdentity {
   soulHash: `0x${string}`;
   identityHash: `0x${string}`;
   modelConfig: `0x${string}`;
+  kycScore: number;
+  kycLevel: 0 | 1 | 2 | 3;
 }
 
 export interface AgentMetadata {
