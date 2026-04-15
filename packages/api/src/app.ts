@@ -18,10 +18,12 @@ import { ReputationService } from './services/ReputationService.js';
 import { GraphService } from './services/GraphService.js';
 import { MpcService } from './services/MpcService.js';
 import { KycService } from './services/KycService.js';
+import { OnChainKYCService } from './services/OnChainKYCService.js';
 import { SessionRepository } from './repositories/SessionRepository.js';
 import { agentRoutes } from './routes/v1/agents/index.js';
 import { authRoutes } from './routes/v1/auth/index.js';
 import { graphRoutes } from './routes/v1/graph/index.js';
+import { kycRoutes } from './routes/v1/kyc/index.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { registerSecurityHeaders } from './middleware/securityHeaders.js';
 import { registerRequestId } from './middleware/requestId.js';
@@ -39,6 +41,8 @@ declare module 'fastify' {
     graphService: GraphService;
     mpcService: MpcService;
     kycService: KycService;
+    onChainKycService: OnChainKYCService;
+    kycContractAddress?: string;
   }
 }
 
@@ -89,6 +93,7 @@ export async function buildApp(config: Env) {
         { name: 'agents', description: 'Agent management' },
         { name: 'auth', description: 'SIWA authentication' },
         { name: 'graph', description: 'Agent graph queries' },
+        { name: 'kyc', description: 'KYC verification and staking' },
       ],
     },
   });
@@ -149,6 +154,10 @@ export async function buildApp(config: Env) {
   await mpcService.initialize();
   const kycService = new KycService(supabase, cacheRepo);
 
+  // On-chain KYC service
+  const kycContractAddress = contracts?.agentKYC as `0x${string}` | undefined;
+  const onChainKycService = new OnChainKYCService(agentRepo, publicClient, walletClient, kycContractAddress);
+
   // Decorate services
   app.decorate('agentService', agentService);
   app.decorate('nonceRepo', nonceRepo);
@@ -158,11 +167,14 @@ export async function buildApp(config: Env) {
   app.decorate('graphService', graphService);
   app.decorate('mpcService', mpcService);
   app.decorate('kycService', kycService);
+  app.decorate('onChainKycService', onChainKycService);
+  app.decorate('kycContractAddress', kycContractAddress);
 
   // Register routes
   await app.register(agentRoutes, { prefix: '/v1/agents' });
   await app.register(authRoutes, { prefix: '/v1/auth' });
   await app.register(graphRoutes, { prefix: '/v1/graph' });
+  await app.register(kycRoutes, { prefix: '/v1/kyc' });
 
   // Health check
   app.get('/health', async () => ({ status: 'ok', timestamp: new Date().toISOString() }));
