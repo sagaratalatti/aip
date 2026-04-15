@@ -55,10 +55,9 @@ contract AgentRegistryTest is TestSetup {
 
         // Second creation with same params at same timestamp should produce same fingerprint and revert
         // Since fingerprint uses block.timestamp and same params, it will be the same within same block
-        vm.prank(alice);
         vm.expectRevert(); // Will revert because NFT already minted for this tokenId
-        agentRegistry.createAgent(
-            DEFAULT_SOUL_HASH, DEFAULT_IDENTITY_HASH, DEFAULT_MODEL_CONFIG, DEFAULT_OWNER_DID, DEFAULT_SALT, DEFAULT_METADATA_URI
+        agentRegistry.createAgentFor(
+            alice, DEFAULT_SOUL_HASH, DEFAULT_IDENTITY_HASH, DEFAULT_MODEL_CONFIG, DEFAULT_OWNER_DID, DEFAULT_SALT, DEFAULT_METADATA_URI
         );
     }
 
@@ -118,18 +117,16 @@ contract AgentRegistryTest is TestSetup {
     }
 
     function test_createAgent_revertsOnInvalidDID() public {
-        vm.prank(alice);
         vm.expectRevert(Errors.InvalidDID.selector);
-        agentRegistry.createAgent(
-            DEFAULT_SOUL_HASH, DEFAULT_IDENTITY_HASH, DEFAULT_MODEL_CONFIG, "invalid-did", DEFAULT_SALT, DEFAULT_METADATA_URI
+        agentRegistry.createAgentFor(
+            alice, DEFAULT_SOUL_HASH, DEFAULT_IDENTITY_HASH, DEFAULT_MODEL_CONFIG, "invalid-did", DEFAULT_SALT, DEFAULT_METADATA_URI
         );
     }
 
     function test_createAgent_revertsOnEmptySoulHash() public {
-        vm.prank(alice);
         vm.expectRevert(Errors.InvalidSoulHash.selector);
-        agentRegistry.createAgent(
-            bytes32(0), DEFAULT_IDENTITY_HASH, DEFAULT_MODEL_CONFIG, DEFAULT_OWNER_DID, DEFAULT_SALT, DEFAULT_METADATA_URI
+        agentRegistry.createAgentFor(
+            alice, bytes32(0), DEFAULT_IDENTITY_HASH, DEFAULT_MODEL_CONFIG, DEFAULT_OWNER_DID, DEFAULT_SALT, DEFAULT_METADATA_URI
         );
     }
 }

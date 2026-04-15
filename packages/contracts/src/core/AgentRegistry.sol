@@ -54,7 +54,7 @@ contract AgentRegistry is SoulboundERC721, IAgentRegistry {
         string calldata ownerDID,
         bytes32 salt,
         string calldata metadataURI
-    ) external whenNotPaused returns (bytes32 fingerprint) {
+    ) external whenNotPaused onlyRole(Constants.REGISTRAR_ROLE) returns (bytes32 fingerprint) {
         // Validate inputs
         FingerprintLib.validateInputs(soulHash, identityHash, modelConfig, ownerDID, salt);
         DIDValidator.validate(ownerDID);
@@ -84,7 +84,7 @@ contract AgentRegistry is SoulboundERC721, IAgentRegistry {
         string calldata ownerDID,
         bytes32 salt,
         string calldata metadataURI
-    ) external whenNotPaused returns (bytes32 fingerprint) {
+    ) external whenNotPaused onlyRole(Constants.REGISTRAR_ROLE) returns (bytes32 fingerprint) {
         if (recipient == address(0)) revert Errors.ZeroAddress();
 
         // Validate inputs

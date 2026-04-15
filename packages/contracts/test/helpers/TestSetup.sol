@@ -70,28 +70,32 @@ abstract contract TestSetup is Test {
         // Grant governance role on registry
         agentRegistry.grantRole(Constants.GOVERNANCE_ROLE, governance);
 
+        // Grant REGISTRAR_ROLE to deployer (test contract) so existing tests still work
+        agentRegistry.grantRole(Constants.REGISTRAR_ROLE, deployer);
+
         // Fund test accounts
         vm.deal(alice, 10 ether);
         vm.deal(bob, 10 ether);
     }
 
     /// @notice Helper to create an agent with default parameters
+    /// @dev Deployer (which has REGISTRAR_ROLE) calls createAgentFor so owner receives the NFT
     function _createDefaultAgent(address owner) internal returns (bytes32 fingerprint) {
-        vm.prank(owner);
-        fingerprint = agentRegistry.createAgent(
-            DEFAULT_SOUL_HASH, DEFAULT_IDENTITY_HASH, DEFAULT_MODEL_CONFIG, DEFAULT_OWNER_DID, DEFAULT_SALT, DEFAULT_METADATA_URI
+        fingerprint = agentRegistry.createAgentFor(
+            owner, DEFAULT_SOUL_HASH, DEFAULT_IDENTITY_HASH, DEFAULT_MODEL_CONFIG, DEFAULT_OWNER_DID, DEFAULT_SALT, DEFAULT_METADATA_URI
         );
     }
 
     /// @notice Helper to create an agent with a specific salt
+    /// @dev Deployer (which has REGISTRAR_ROLE) calls createAgentFor so owner receives the NFT
     function _createAgentWithSalt(address owner, bytes32 salt) internal returns (bytes32 fingerprint) {
-        vm.prank(owner);
-        fingerprint = agentRegistry.createAgent(
-            DEFAULT_SOUL_HASH, DEFAULT_IDENTITY_HASH, DEFAULT_MODEL_CONFIG, DEFAULT_OWNER_DID, salt, DEFAULT_METADATA_URI
+        fingerprint = agentRegistry.createAgentFor(
+            owner, DEFAULT_SOUL_HASH, DEFAULT_IDENTITY_HASH, DEFAULT_MODEL_CONFIG, DEFAULT_OWNER_DID, salt, DEFAULT_METADATA_URI
         );
     }
 
     /// @notice Helper to create an agent with specific parameters
+    /// @dev Deployer (which has REGISTRAR_ROLE) calls createAgentFor so owner receives the NFT
     function _createAgent(
         address owner,
         bytes32 soulHash,
@@ -101,7 +105,6 @@ abstract contract TestSetup is Test {
         bytes32 salt,
         string memory metadataURI
     ) internal returns (bytes32 fingerprint) {
-        vm.prank(owner);
-        fingerprint = agentRegistry.createAgent(soulHash, identityHash, modelConfig, ownerDID, salt, metadataURI);
+        fingerprint = agentRegistry.createAgentFor(owner, soulHash, identityHash, modelConfig, ownerDID, salt, metadataURI);
     }
 }
