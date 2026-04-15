@@ -21,8 +21,25 @@ library Constants {
     bytes32 constant ORACLE_ROLE = keccak256("ORACLE_ROLE");
     bytes32 constant GOVERNANCE_ROLE = keccak256("GOVERNANCE_ROLE");
     bytes32 constant GUARDIAN_ROLE = keccak256("GUARDIAN_ROLE");
-
+    bytes32 constant COUNCIL_ROLE = keccak256("COUNCIL_ROLE");
     bytes32 constant REGISTRAR_ROLE = keccak256("REGISTRAR_ROLE");
+
+    uint256 constant COUNCIL_SIZE = 7;
+    uint256 constant COUNCIL_QUORUM = 4;
+    uint256 constant COUNCIL_VOTE_WINDOW = 48 hours;
+    uint256 constant COUNCIL_TERM_LENGTH = 180 days;
+    uint256 constant EMERGENCY_RATIFY_WINDOW = 24 hours;
+    uint256 constant COUNCIL_MAX_MISSED_DISPUTES = 3;
+    uint256 constant DISPUTE_BOND = 100e18;
+    uint256 constant MIN_COUNCIL_REPUTATION = 500;
+
+    uint256 constant GOVERNOR_VOTING_DELAY = 7200;
+    uint256 constant GOVERNOR_VOTING_PERIOD = 36000;
+    uint256 constant GOVERNOR_PROPOSAL_THRESHOLD = 10_000e18;
+    uint256 constant GOVERNOR_QUORUM_PERCENT = 4;
+    uint256 constant TIMELOCK_MIN_DELAY = 48 hours;
+
+    uint256 constant DEFAULT_MAX_AGENTS_PER_MACHINE = 10;
 
     uint256 constant DEFAULT_REGISTRATION_FEE = 10e6;  // 10 USDC (6 decimals)
     uint256 constant DEFAULT_STAKE_AMOUNT = 100e6;     // 100 USDC (6 decimals)

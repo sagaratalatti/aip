@@ -15,6 +15,23 @@ library Events {
     );
     event AgentAuthentication(bytes32 indexed agent, string serviceDID, string scope, uint256 timestamp);
     event AgentSpawned(bytes32 indexed parentAgent, bytes32 indexed childAgent, bytes32 configHash, uint256 timestamp);
+    event MachineBanned(bytes32 indexed machineHash, string reason);
+    event MachineUnbanned(bytes32 indexed machineHash);
+    event MachineAgentRegistered(bytes32 indexed machineHash, bytes32 indexed fingerprint);
+    event MachineSuspendCascade(bytes32 indexed machineHash, uint256 agentCount);
+    event CouncilMemberElected(address indexed member, bytes32 indexed agentFingerprint, uint256 termEnd);
+    event CouncilMemberRemoved(address indexed member, string reason);
+    event DisputeOpened(
+        uint256 indexed disputeId, address indexed opener, bytes32 subject, uint8 disputeType, uint256 bond
+    );
+    event CouncilVoteCast(uint256 indexed disputeId, address indexed member, bool support);
+    event CouncilDisputeResolved(uint256 indexed disputeId, bool approved);
+    event DisputeAppealed(uint256 indexed disputeId);
+    event EmergencySuspension(uint256 indexed disputeId, bytes32 indexed fingerprint, address initiator);
+    event EmergencyRatified(uint256 indexed disputeId);
+    event EmergencyReverted(uint256 indexed disputeId);
+    event DisputeBondRefunded(uint256 indexed disputeId, address indexed to, uint256 amount);
+    event DisputeBondForfeited(uint256 indexed disputeId, uint256 amount);
 
     event RegistrationFeePaid(bytes32 indexed fingerprint, address indexed payer, uint256 amount);
     event RegistrationFeeUpdated(uint256 oldFee, uint256 newFee);
