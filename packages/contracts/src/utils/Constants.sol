@@ -21,4 +21,22 @@ library Constants {
     bytes32 constant ORACLE_ROLE = keccak256("ORACLE_ROLE");
     bytes32 constant GOVERNANCE_ROLE = keccak256("GOVERNANCE_ROLE");
     bytes32 constant GUARDIAN_ROLE = keccak256("GUARDIAN_ROLE");
+
+    bytes32 constant REGISTRAR_ROLE = keccak256("REGISTRAR_ROLE");
+
+    uint256 constant DEFAULT_REGISTRATION_FEE = 10e6;  // 10 USDC (6 decimals)
+    uint256 constant DEFAULT_STAKE_AMOUNT = 100e6;     // 100 USDC (6 decimals)
+    uint256 constant STAKE_COOLDOWN = 7 days;
+    uint256 constant VERIFICATION_EXPIRY = 180 days;
+
+    uint16 constant EMAIL_WEIGHT = 50;
+    uint16 constant GOOGLE_WEIGHT = 100;
+    uint16 constant X_WEIGHT = 100;
+    uint16 constant INSTAGRAM_WEIGHT = 100;
+    uint16 constant COINBASE_WEIGHT = 250;
+    uint16 constant STAKING_WEIGHT = 400;
+
+    uint16 constant KYC_LEVEL_1_THRESHOLD = 150;
+    uint16 constant KYC_LEVEL_2_THRESHOLD = 450;
+    uint16 constant KYC_LEVEL_3_THRESHOLD = 800;
 }

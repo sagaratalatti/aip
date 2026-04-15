@@ -22,4 +22,17 @@ library Errors {
     error DisputeReviewPeriodActive(bytes32 fingerprint);
     error AppealWindowExpired(bytes32 fingerprint);
     error ZeroAddress();
+    error InsufficientAllowance(uint256 required, uint256 actual);
+    error InsufficientBalance(uint256 required, uint256 actual);
+    error RegistrationFeeFailed();
+    error StakeAlreadyActive(bytes32 fingerprint);
+    error StakeNotFound(bytes32 fingerprint);
+    error StakeSlashed(bytes32 fingerprint);
+    error CooldownNotElapsed(bytes32 fingerprint, uint256 remainingSeconds);
+    error CooldownNotStarted(bytes32 fingerprint);
+    error VerificationExpired(bytes32 fingerprint, uint8 verificationType);
+    error ProofAlreadyUsed(bytes32 proofHash);
+    error InvalidVerificationType(uint8 verificationType);
+    error AgentNotDead(bytes32 fingerprint);
+    error TransferFailed();
 }
