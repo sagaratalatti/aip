@@ -1,0 +1,68 @@
+export const FeeCollectorABI = [
+  {
+    type: 'function',
+    name: 'createAgent',
+    inputs: [
+      { name: 'soulHash', type: 'bytes32' },
+      { name: 'identityHash', type: 'bytes32' },
+      { name: 'modelConfig', type: 'bytes32' },
+      { name: 'ownerDID', type: 'string' },
+      { name: 'salt', type: 'bytes32' },
+      { name: 'metadataURI', type: 'string' },
+    ],
+    outputs: [{ name: 'fingerprint', type: 'bytes32' }],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    name: 'createAgentFor',
+    inputs: [
+      { name: 'recipient', type: 'address' },
+      { name: 'soulHash', type: 'bytes32' },
+      { name: 'identityHash', type: 'bytes32' },
+      { name: 'modelConfig', type: 'bytes32' },
+      { name: 'ownerDID', type: 'string' },
+      { name: 'salt', type: 'bytes32' },
+      { name: 'metadataURI', type: 'string' },
+    ],
+    outputs: [{ name: 'fingerprint', type: 'bytes32' }],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    name: 'createAgentWithStake',
+    inputs: [
+      { name: 'soulHash', type: 'bytes32' },
+      { name: 'identityHash', type: 'bytes32' },
+      { name: 'modelConfig', type: 'bytes32' },
+      { name: 'ownerDID', type: 'string' },
+      { name: 'salt', type: 'bytes32' },
+      { name: 'metadataURI', type: 'string' },
+    ],
+    outputs: [{ name: 'fingerprint', type: 'bytes32' }],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    name: 'registrationFee',
+    inputs: [],
+    outputs: [{ name: '', type: 'uint256' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    name: 'treasury',
+    inputs: [],
+    outputs: [{ name: '', type: 'address' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'event',
+    name: 'RegistrationFeePaid',
+    inputs: [
+      { name: 'fingerprint', type: 'bytes32', indexed: true },
+      { name: 'payer', type: 'address', indexed: true },
+      { name: 'amount', type: 'uint256', indexed: false },
+    ],
+  },
+] as const;
