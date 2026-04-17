@@ -46,4 +46,9 @@ library Events {
     event StakeSlashedEvent(bytes32 indexed fingerprint, uint256 amount, address treasury);
     event CooldownStarted(bytes32 indexed fingerprint, uint64 cooldownEndsAt);
     event StakeWithdrawn(bytes32 indexed fingerprint, address indexed owner, uint256 amount);
+
+    event Endorsed(bytes32 indexed from, bytes32 indexed to);
+    event EndorsementRevoked(bytes32 indexed from, bytes32 indexed to);
+    event RankUpdated(bytes32 indexed fingerprint, uint256 newRank, uint256 indexed epoch);
+    event MaxEndorsementsUpdated(uint256 oldMax, uint256 newMax);
 }

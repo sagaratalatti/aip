@@ -56,4 +56,8 @@ library Constants {
     uint16 constant KYC_LEVEL_1_THRESHOLD = 150;
     uint16 constant KYC_LEVEL_2_THRESHOLD = 450;
     uint16 constant KYC_LEVEL_3_THRESHOLD = 800;
+
+    uint256 constant DEFAULT_MAX_ENDORSEMENTS = 20;
+    uint256 constant DAMPING_FACTOR_SCALED = 850;   // 0.85 * 1000
+    uint256 constant DAMPING_PRECISION = 1000;
 }
