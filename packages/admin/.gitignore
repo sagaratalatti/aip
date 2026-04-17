@@ -3,6 +3,8 @@ node_modules
 .turbo
 *.tsbuildinfo
 .env
-.env.local
+.env*.local
 playwright-report
 test-results
+.DS_Store
+.vercel
