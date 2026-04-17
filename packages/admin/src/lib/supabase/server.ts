@@ -1,28 +1,38 @@
-import { createServerClient as createSSRClient } from '@supabase/ssr';
+import 'server-only';
+
+import { createServerClient as createSSRClient, type CookieOptions } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
 
-type CookieStore = {
-  get: (name: string) => { value: string } | undefined | string;
-  set: (name: string, value: string, options?: Record<string, unknown>) => void;
-  remove: (name: string, options?: Record<string, unknown>) => void;
+export type SupabaseCookieStore = {
+  getAll: () => Array<{ name: string; value: string }>;
+  set?: (name: string, value: string, options?: CookieOptions) => void;
 };
 
-export function createServerClient(cookieStore: CookieStore) {
+function requireEnv(name: string): string {
+  const v = process.env[name];
+  if (!v) throw new Error(`Missing required env var: ${name}`);
+  return v;
+}
+
+export function createServerClient(cookieStore: SupabaseCookieStore) {
   return createSSRClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    requireEnv('NEXT_PUBLIC_SUPABASE_URL'),
+    requireEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY'),
     {
       cookies: {
-        get(name: string) {
-          const v = cookieStore.get(name);
-          if (!v) return undefined;
-          return typeof v === 'string' ? v : v.value;
-        },
-        set(name: string, value: string, options?: Record<string, unknown>) {
-          cookieStore.set(name, value, options);
-        },
-        remove(name: string, options?: Record<string, unknown>) {
-          cookieStore.remove(name, options);
+        getAll: () => cookieStore.getAll(),
+        setAll: (
+          cookiesToSet: Array<{ name: string; value: string; options?: CookieOptions }>,
+        ) => {
+          if (!cookieStore.set) return;
+          try {
+            for (const { name, value, options } of cookiesToSet) {
+              cookieStore.set(name, value, options);
+            }
+          } catch {
+            // Called from a Server Component where cookies() is read-only.
+            // Middleware will refresh the session cookie on the next request.
+          }
         },
       },
     },
@@ -31,8 +41,14 @@ export function createServerClient(cookieStore: CookieStore) {
 
 export function createServiceClient() {
   return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { persistSession: false, autoRefreshToken: false } },
+    requireEnv('NEXT_PUBLIC_SUPABASE_URL'),
+    requireEnv('SUPABASE_SERVICE_ROLE_KEY'),
+    {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
+    },
   );
 }
