@@ -1,0 +1,203 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+// ─── Mocks ───────────────────────────────────────────────────────────────────
+
+const createUserMock = vi.fn();
+const adminsInsertMock = vi.fn();
+const adminsCountMock = vi.fn();
+const inviteSelectMock = vi.fn();
+const inviteInsertMock = vi.fn();
+const inviteUpdateMock = vi.fn();
+const auditInsertMock = vi.fn();
+
+vi.mock('@/lib/supabase/server', () => ({
+  createServiceClient: () => ({
+    auth: {
+      admin: {
+        createUser: createUserMock,
+      },
+    },
+    from: (table: string) => {
+      if (table === 'invite_codes') {
+        return {
+          select: () => ({
+            eq: () => ({
+              single: inviteSelectMock,
+            }),
+          }),
+          insert: inviteInsertMock,
+          update: () => ({
+            eq: inviteUpdateMock,
+          }),
+        };
+      }
+      if (table === 'admins') {
+        return {
+          insert: adminsInsertMock,
+          // .select('*', { head: true, count: 'exact' }) returns PromiseLike<{count}>
+          select: (_col: string, opts?: { head?: boolean }) =>
+            opts?.head ? adminsCountMock() : { eq: () => ({ single: vi.fn() }) },
+        };
+      }
+      if (table === 'audit_log') {
+        return {
+          insert: auditInsertMock,
+        };
+      }
+      return {};
+    },
+  }),
+}));
+
+// Import after mocks are set up
+const { POST } = await import('@/app/api/auth/accept-invite/route');
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+function makeRequest(body: Record<string, unknown>, headers: Record<string, string> = {}) {
+  return new Request('http://localhost:3002/api/auth/accept-invite', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      ...headers,
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+const validBody = {
+  code: 'INVITE-CODE-123',
+  email: 'newadmin@example.com',
+  password: 'securepassword12',
+};
+
+// ─── Tests ───────────────────────────────────────────────────────────────────
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  process.env.BOOTSTRAP_INVITE_CODE = 'BOOTSTRAP-CODE-XYZ';
+});
+
+describe('POST /api/auth/accept-invite', () => {
+  it('1. valid invite + valid signup → 200, createUser called, admins insert called, audit insert called', async () => {
+    inviteSelectMock.mockResolvedValue({
+      data: {
+        code: validBody.code,
+        role: 'admin',
+        redeemed_at: null,
+        expires_at: new Date(Date.now() + 3600_000).toISOString(),
+      },
+      error: null,
+    });
+    createUserMock.mockResolvedValue({
+      data: { user: { id: 'u1' } },
+      error: null,
+    });
+    adminsInsertMock.mockResolvedValue({ error: null });
+    inviteUpdateMock.mockResolvedValue({ error: null });
+    auditInsertMock.mockResolvedValue({ error: null });
+
+    const res = await POST(makeRequest(validBody));
+    const json = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(json).toEqual({ ok: true, next: '/setup-2fa' });
+    expect(createUserMock).toHaveBeenCalledWith({
+      email: validBody.email,
+      password: validBody.password,
+      email_confirm: true,
+    });
+    expect(adminsInsertMock).toHaveBeenCalledWith({ id: 'u1', email: validBody.email, role: 'admin' });
+    expect(auditInsertMock).toHaveBeenCalled();
+  });
+
+  it('2. expired invite → 400 invalid_invite', async () => {
+    inviteSelectMock.mockResolvedValue({
+      data: {
+        code: validBody.code,
+        role: 'admin',
+        redeemed_at: null,
+        expires_at: new Date(Date.now() - 1000).toISOString(),
+      },
+      error: null,
+    });
+
+    const res = await POST(makeRequest(validBody));
+    const json = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(json.error).toBe('invalid_invite');
+  });
+
+  it('3. redeemed invite → 400 invalid_invite', async () => {
+    inviteSelectMock.mockResolvedValue({
+      data: {
+        code: validBody.code,
+        role: 'admin',
+        redeemed_at: '2026-01-01T00:00:00Z',
+        expires_at: new Date(Date.now() + 3600_000).toISOString(),
+      },
+      error: null,
+    });
+
+    const res = await POST(makeRequest(validBody));
+    const json = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(json.error).toBe('invalid_invite');
+  });
+
+  it('4. bootstrap code when admins.count=0 → 200, admins insert with role=super_admin', async () => {
+    const bootstrapBody = {
+      code: 'BOOTSTRAP-CODE-XYZ',
+      email: 'superadmin@example.com',
+      password: 'securepassword12',
+    };
+
+    // invite_codes lookup returns not found
+    inviteSelectMock.mockResolvedValue({ data: null, error: { code: 'PGRST116' } });
+    // admins count returns 0
+    adminsCountMock.mockResolvedValue({ count: 0, error: null });
+    // insert synthesized invite_codes row succeeds
+    inviteInsertMock.mockResolvedValue({ error: null });
+    createUserMock.mockResolvedValue({
+      data: { user: { id: 'u2' } },
+      error: null,
+    });
+    adminsInsertMock.mockResolvedValue({ error: null });
+    inviteUpdateMock.mockResolvedValue({ error: null });
+    auditInsertMock.mockResolvedValue({ error: null });
+
+    const res = await POST(makeRequest(bootstrapBody));
+    const json = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(json).toEqual({ ok: true, next: '/setup-2fa' });
+    expect(adminsCountMock).toHaveBeenCalled();
+    expect(adminsInsertMock).toHaveBeenCalledWith({
+      id: 'u2',
+      email: bootstrapBody.email,
+      role: 'super_admin',
+    });
+  });
+
+  it('5. bootstrap code when admins.count=3 → 400 invalid_invite', async () => {
+    const bootstrapBody = {
+      code: 'BOOTSTRAP-CODE-XYZ',
+      email: 'superadmin@example.com',
+      password: 'securepassword12',
+    };
+
+    // invite_codes lookup returns not found
+    inviteSelectMock.mockResolvedValue({ data: null, error: { code: 'PGRST116' } });
+    // admins count returns 3
+    adminsCountMock.mockResolvedValue({ count: 3, error: null });
+
+    const res = await POST(makeRequest(bootstrapBody));
+    const json = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(json.error).toBe('invalid_invite');
+    expect(adminsCountMock).toHaveBeenCalled();
+  });
+});
