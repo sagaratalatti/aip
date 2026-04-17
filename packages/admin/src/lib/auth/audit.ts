@@ -22,9 +22,13 @@ export type AuditAction =
  * non-secret context (e.g., the role that changed, the new email, an invite
  * code's last 4 chars).
  *
- * Throws on insert failure so callers fail closed rather than silently losing
- * an audit event. Wrap in try/catch only when the caller has a documented
- * reason to continue without the log (none in this codebase today).
+ * **Failure model:** throws on insert failure so callers fail loudly rather
+ * than silently losing an audit event. NOTE: destructive writes in this
+ * codebase audit AFTER committing the state change (e.g., invite creation,
+ * admin removal, 2FA setup). A thrown audit error therefore returns 500 to
+ * the client but the state change has already been persisted — forensic
+ * coverage is best-effort, not transactional. To close this gap, wrap the
+ * destructive write + audit in a Postgres RPC so they commit atomically.
  */
 export async function writeAuditLog(params: {
   actorId: string | null;

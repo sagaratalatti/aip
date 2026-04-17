@@ -7,7 +7,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { createBrowserClient } from '@/lib/supabase/browser';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -23,23 +22,25 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      // Lazy-init the browser client so env vars are only accessed at call time,
-      // not during module load (which would fail during Next.js static generation).
-      const supabase = createBrowserClient();
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          email: email.trim(),
+          password,
+        }),
       });
 
-      if (signInError) {
-        setError('Invalid credentials. Please try again.');
+      const json = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        setError(
+          json.error?.message ?? json.error?.code ?? 'Invalid credentials. Please try again.',
+        );
         return;
       }
 
-      // D10: set pending_totp gate marker (non-secret, intentionally non-httpOnly)
-      // Max-Age=600 (10 min). Middleware clears it on successful 2FA.
-      document.cookie = 'pending_totp=1; path=/; SameSite=Lax; Max-Age=600';
-
+      // Server has set the pending_totp cookie; middleware will enforce the gate.
       router.push('/verify-2fa');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Network error. Please try again.');
