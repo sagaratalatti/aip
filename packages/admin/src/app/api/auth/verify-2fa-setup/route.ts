@@ -111,11 +111,11 @@ export async function POST(req: Request) {
     return errJson('unauthenticated', 'No active session', 401);
   }
 
-  // 4. Load admin row
+  // 4. Load admin row (project totp_verified_at so we can reject double-setup)
   const svc = createServiceClient();
   const { data: admin, error: adminErr } = await svc
     .from('admins')
-    .select('id, email, totp_secret')
+    .select('id, email, totp_secret, totp_verified_at')
     .eq('id', user.id)
     .single();
 
@@ -128,13 +128,30 @@ export async function POST(req: Request) {
     return errJson('bad_state', 'TOTP secret not set — call GET first', 400);
   }
 
-  // 6. Decrypt + verify token
+  // 6. Guard: admin is already 2FA-verified. Re-running setup would silently
+  //    mint fresh backup codes (invalidating / flooding the old set) and
+  //    re-stamp totp_verified_at. Force them through the normal login flow.
+  if (admin.totp_verified_at) {
+    return errJson('already_verified', '2FA is already set up', 409);
+  }
+
+  // 7. Decrypt + verify token
   const secret = decryptSecret(admin.totp_secret);
   if (!verifyTotp(secret, token)) {
     return errJson('invalid_token', 'TOTP verification failed', 400);
   }
 
-  // 7. Generate 8 backup codes and hash each
+  // 8. Wipe any leftover backup_codes rows before inserting (idempotent retry).
+  //    Without this, a retry after a partial failure leaves 16 live codes.
+  const { error: wipeErr } = await svc
+    .from('backup_codes')
+    .delete()
+    .eq('admin_id', admin.id);
+  if (wipeErr) {
+    return errJson('internal', 'Failed to clear stale backup codes', 500);
+  }
+
+  // 9. Generate 8 backup codes and hash each
   const plainCodes = generateBackupCodes(8);
   const hashed = await Promise.all(plainCodes.map(hashBackupCode));
   const backupRows = hashed.map((code_hash) => ({ admin_id: admin.id, code_hash }));
@@ -144,11 +161,10 @@ export async function POST(req: Request) {
     return errJson('internal', 'Failed to persist backup codes', 500);
   }
 
-  // 8. Mark 2FA as verified
-  // DONE_WITH_CONCERNS: if backup_codes insert succeeds but this update fails,
-  // a retry will insert 8 more backup codes (16 total) before the update lands.
-  // Not a security bug but a data-quality wart. Supabase-js has no multi-statement
-  // transactions so we accept this as a known limitation.
+  // 10. Mark 2FA as verified. If this fails, the admin is left with backup
+  //     codes but `totp_verified_at` null. A retry will pass the
+  //     already_verified guard (totp_verified_at still null), hit the wipe
+  //     step (cleans the orphan codes), and re-run cleanly. Idempotent.
   const { error: updateErr } = await svc
     .from('admins')
     .update({ totp_verified_at: new Date().toISOString() })
@@ -158,7 +174,7 @@ export async function POST(req: Request) {
     return errJson('internal', 'Failed to mark 2FA as verified', 500);
   }
 
-  // 9. Audit — metadata must NOT contain token or backup codes
+  // 11. Audit — metadata must NOT contain token or backup codes
   await writeAuditLog({
     actorId: admin.id,
     action: '2fa.setup',
@@ -167,6 +183,6 @@ export async function POST(req: Request) {
     userAgent: req.headers.get('user-agent'),
   });
 
-  // 10. Respond with plain backup codes (shown once)
+  // 12. Respond with plain backup codes (shown once)
   return NextResponse.json({ backupCodes: plainCodes });
 }
