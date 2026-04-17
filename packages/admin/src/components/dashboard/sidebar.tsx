@@ -2,14 +2,15 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, Users, Settings } from 'lucide-react';
+import { LayoutDashboard, Users, Settings, UserCog } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 
 const items = [
   { href: '/', label: 'Overview', icon: LayoutDashboard },
   { href: '/agents', label: 'Agents', icon: Users },
-  { href: '/settings/invites', label: 'Settings', icon: Settings, superAdminOnly: true },
+  { href: '/settings/invites', label: 'Invites', icon: Settings, superAdminOnly: true },
+  { href: '/settings/admins', label: 'Admins', icon: UserCog, superAdminOnly: true },
 ] as const;
 
 export function Sidebar({ role }: { role: 'super_admin' | 'admin' }) {
