@@ -32,3 +32,17 @@ export function verifyTotp(secretBase32: string, token: string): boolean {
   const delta = totp.validate({ token, window: 1 });
   return delta !== null;
 }
+
+/**
+ * Verify a TOTP code and return the absolute step number that matched, or
+ * null on failure. Callers persist the step and reject any future code whose
+ * step is ≤ the stored value — this blocks reuse of a leaked code inside the
+ * ±30s window.
+ */
+export function verifyTotpStep(secretBase32: string, token: string): number | null {
+  const totp = new TOTP({ secret: Secret.fromBase32(secretBase32), digits: 6, period: 30 });
+  const delta = totp.validate({ token, window: 1 });
+  if (delta === null) return null;
+  const currentStep = Math.floor(Date.now() / 1000 / 30);
+  return currentStep + delta;
+}
