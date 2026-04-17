@@ -6,6 +6,7 @@ import {AgentIdentity} from "../../src/core/AgentIdentity.sol";
 import {AgentActivity} from "../../src/core/AgentActivity.sol";
 import {AgentLifecycle} from "../../src/core/AgentLifecycle.sol";
 import {AgentReputation} from "../../src/core/AgentReputation.sol";
+import {AgentRank} from "../../src/core/AgentRank.sol";
 import {AgentRegistry} from "../../src/core/AgentRegistry.sol";
 import {Constants} from "../../src/utils/Constants.sol";
 
@@ -17,6 +18,7 @@ abstract contract TestSetup is Test {
     AgentLifecycle public agentLifecycle;
     AgentReputation public agentReputation;
     AgentRegistry public agentRegistry;
+    AgentRank public agentRank;
 
     address public deployer = address(this);
     address public alice = makeAddr("alice");
@@ -49,6 +51,9 @@ abstract contract TestSetup is Test {
             address(0)  // no ERC-6551 implementation
         );
 
+        // Deploy AgentRank
+        agentRank = new AgentRank(address(agentIdentity), address(agentRegistry));
+
         // Grant REGISTRY_ROLE to AgentRegistry on AgentIdentity
         agentIdentity.grantRole(Constants.REGISTRY_ROLE, address(agentRegistry));
 
@@ -72,6 +77,11 @@ abstract contract TestSetup is Test {
 
         // Grant REGISTRAR_ROLE to deployer (test contract) so existing tests still work
         agentRegistry.grantRole(Constants.REGISTRAR_ROLE, deployer);
+
+        // Grant oracle role on AgentRank
+        agentRank.grantRole(Constants.ORACLE_ROLE, oracle);
+        // Grant governance role on AgentRank
+        agentRank.grantRole(Constants.GOVERNANCE_ROLE, governance);
 
         // Fund test accounts
         vm.deal(alice, 10 ether);
