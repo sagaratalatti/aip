@@ -37,7 +37,9 @@ function InviteForm() {
       const json = await res.json();
 
       if (!res.ok) {
-        setError(json.error ?? 'An unexpected error occurred.');
+        setError(
+          json.error?.message ?? json.error?.code ?? 'An unexpected error occurred.',
+        );
         return;
       }
 

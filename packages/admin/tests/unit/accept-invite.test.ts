@@ -28,8 +28,13 @@ vi.mock('@/lib/supabase/server', () => ({
             }),
           }),
           insert: inviteInsertMock,
+          // CAS redemption chain: .update().eq().is().select()
           update: () => ({
-            eq: inviteUpdateMock,
+            eq: () => ({
+              is: () => ({
+                select: inviteUpdateMock,
+              }),
+            }),
           }),
         };
       }
@@ -99,7 +104,7 @@ describe('POST /api/auth/accept-invite', () => {
       error: null,
     });
     adminsInsertMock.mockResolvedValue({ error: null });
-    inviteUpdateMock.mockResolvedValue({ error: null });
+    inviteUpdateMock.mockResolvedValue({ data: [{ code: validBody.code }], error: null });
     auditInsertMock.mockResolvedValue({ error: null });
 
     const res = await POST(makeRequest(validBody));
@@ -131,7 +136,7 @@ describe('POST /api/auth/accept-invite', () => {
     const json = await res.json();
 
     expect(res.status).toBe(400);
-    expect(json.error).toBe('invalid_invite');
+    expect(json.error?.code).toBe('invalid_invite');
   });
 
   it('3. redeemed invite → 400 invalid_invite', async () => {
@@ -149,7 +154,7 @@ describe('POST /api/auth/accept-invite', () => {
     const json = await res.json();
 
     expect(res.status).toBe(400);
-    expect(json.error).toBe('invalid_invite');
+    expect(json.error?.code).toBe('invalid_invite');
   });
 
   it('4. bootstrap code when admins.count=0 → 200, admins insert with role=super_admin', async () => {
@@ -170,7 +175,7 @@ describe('POST /api/auth/accept-invite', () => {
       error: null,
     });
     adminsInsertMock.mockResolvedValue({ error: null });
-    inviteUpdateMock.mockResolvedValue({ error: null });
+    inviteUpdateMock.mockResolvedValue({ data: [{ code: bootstrapBody.code }], error: null });
     auditInsertMock.mockResolvedValue({ error: null });
 
     const res = await POST(makeRequest(bootstrapBody));
@@ -202,7 +207,7 @@ describe('POST /api/auth/accept-invite', () => {
     const json = await res.json();
 
     expect(res.status).toBe(400);
-    expect(json.error).toBe('invalid_invite');
+    expect(json.error?.code).toBe('invalid_invite');
     expect(adminsCountMock).toHaveBeenCalled();
   });
 
@@ -213,7 +218,7 @@ describe('POST /api/auth/accept-invite', () => {
     const json = await res.json();
 
     expect(res.status).toBe(400);
-    expect(json.error).toBe('bad_request');
+    expect(json.error?.code).toBe('bad_request');
     expect(createUserMock).not.toHaveBeenCalled();
   });
 
@@ -236,7 +241,7 @@ describe('POST /api/auth/accept-invite', () => {
     const json = await res.json();
 
     expect(res.status).toBe(400);
-    expect(json.error).toBe('signup_failed');
+    expect(json.error?.code).toBe('signup_failed');
     expect(adminsInsertMock).not.toHaveBeenCalled();
     expect(deleteUserMock).not.toHaveBeenCalled();
   });
@@ -264,7 +269,7 @@ describe('POST /api/auth/accept-invite', () => {
     const json = await res.json();
 
     expect(res.status).toBe(500);
-    expect(json.error).toBe('signup_failed');
+    expect(json.error?.code).toBe('signup_failed');
     expect(deleteUserMock).toHaveBeenCalledWith('u-orphan');
   });
 
@@ -284,6 +289,7 @@ describe('POST /api/auth/accept-invite', () => {
     });
     adminsInsertMock.mockResolvedValue({ error: null });
     inviteUpdateMock.mockResolvedValue({
+      data: null,
       error: { message: 'network error' },
     });
     deleteUserMock.mockResolvedValue({ error: null });
@@ -292,7 +298,7 @@ describe('POST /api/auth/accept-invite', () => {
     const json = await res.json();
 
     expect(res.status).toBe(500);
-    expect(json.error).toBe('signup_failed');
+    expect(json.error?.code).toBe('signup_failed');
     expect(deleteUserMock).toHaveBeenCalledWith('u-replay');
     expect(auditInsertMock).not.toHaveBeenCalled();
   });
@@ -304,7 +310,7 @@ describe('POST /api/auth/accept-invite', () => {
     const json = await res.json();
 
     expect(res.status).toBe(403);
-    expect(json.error).toBe('forbidden');
+    expect(json.error?.code).toBe('forbidden');
     expect(createUserMock).not.toHaveBeenCalled();
   });
 
@@ -323,7 +329,7 @@ describe('POST /api/auth/accept-invite', () => {
       error: null,
     });
     adminsInsertMock.mockResolvedValue({ error: null });
-    inviteUpdateMock.mockResolvedValue({ error: null });
+    inviteUpdateMock.mockResolvedValue({ data: [{ code: validBody.code }], error: null });
     auditInsertMock.mockResolvedValue({ error: null });
 
     const res = await POST(
@@ -337,5 +343,38 @@ describe('POST /api/auth/accept-invite', () => {
     expect(adminsInsertMock).toHaveBeenCalledWith(
       expect.objectContaining({ email: 'admin@example.com' }),
     );
+  });
+
+  it('12. race loser gets 409 and auth user is rolled back', async () => {
+    // Simulates a concurrent redeem: the earlier read-check passed (redeemed_at
+    // was still null at step 2), but by the time we CAS, another request has
+    // already stamped redeemed_at → the CAS `.is('redeemed_at', null)` matches
+    // zero rows and Supabase returns `{ data: [], error: null }`.
+    inviteSelectMock.mockResolvedValue({
+      data: {
+        code: validBody.code,
+        role: 'admin',
+        redeemed_at: null,
+        expires_at: new Date(Date.now() + 3600_000).toISOString(),
+      },
+      error: null,
+    });
+    createUserMock.mockResolvedValue({
+      data: { user: { id: 'u-race' } },
+      error: null,
+    });
+    adminsInsertMock.mockResolvedValue({ error: null });
+    // CAS returns zero affected rows — race lost
+    inviteUpdateMock.mockResolvedValue({ data: [], error: null });
+    deleteUserMock.mockResolvedValue({ error: null });
+
+    const res = await POST(makeRequest(validBody));
+    const json = await res.json();
+
+    expect(res.status).toBe(409);
+    expect(json.error?.code).toBe('race_lost');
+    expect(deleteUserMock).toHaveBeenCalledWith('u-race');
+    // Audit should not fire on race loss — the user was never actually provisioned.
+    expect(auditInsertMock).not.toHaveBeenCalled();
   });
 });

@@ -22,8 +22,8 @@ const bodySchema = z.object({
   password: z.string().min(12),
 });
 
-function badRequest(error: string, status = 400) {
-  return NextResponse.json({ error }, { status });
+function errJson(code: string, message: string, status = 400) {
+  return NextResponse.json({ error: { code, message } }, { status });
 }
 
 /**
@@ -46,7 +46,7 @@ function sameOrigin(req: Request): boolean {
 
 export async function POST(req: Request) {
   if (!sameOrigin(req)) {
-    return badRequest('forbidden', 403);
+    return errJson('forbidden', 'cross-origin request rejected', 403);
   }
 
   // ── 1. Validate body ────────────────────────────────────────────────────────
@@ -55,7 +55,7 @@ export async function POST(req: Request) {
     const raw = await req.json();
     body = bodySchema.parse(raw);
   } catch {
-    return badRequest('bad_request');
+    return errJson('bad_request', 'invalid body', 400);
   }
 
   const { code, email, password } = body;
@@ -73,14 +73,14 @@ export async function POST(req: Request) {
   if (invite && !inviteError) {
     // ── 3. Validate found invite ──────────────────────────────────────────────
     if (invite.redeemed_at !== null) {
-      return badRequest('invalid_invite');
+      return errJson('invalid_invite', 'invite code is invalid or expired', 400);
     }
     if (new Date(invite.expires_at) <= new Date()) {
-      return badRequest('invalid_invite');
+      return errJson('invalid_invite', 'invite code is invalid or expired', 400);
     }
     const parsed = roleEnum.safeParse(invite.role);
     if (!parsed.success) {
-      return badRequest('invalid_invite');
+      return errJson('invalid_invite', 'invite code is invalid or expired', 400);
     }
     role = parsed.data;
   } else if (!invite && code === process.env.BOOTSTRAP_INVITE_CODE) {
@@ -96,7 +96,7 @@ export async function POST(req: Request) {
       .select('*', { head: true, count: 'exact' });
 
     if ((count ?? 0) > 0) {
-      return badRequest('invalid_invite');
+      return errJson('invalid_invite', 'invite code is invalid or expired', 400);
     }
 
     // Synthesize an invite_codes row
@@ -112,15 +112,15 @@ export async function POST(req: Request) {
     if (insertError) {
       // PK conflict means concurrent bootstrap attempt
       if (insertError.code === '23505') {
-        return badRequest('conflict', 409);
+        return errJson('conflict', 'concurrent bootstrap attempt', 409);
       }
-      return badRequest('invalid_invite');
+      return errJson('invalid_invite', 'invite code is invalid or expired', 400);
     }
 
     role = 'super_admin';
   } else {
     // ── 5. No matching invite ─────────────────────────────────────────────────
-    return badRequest('invalid_invite');
+    return errJson('invalid_invite', 'invite code is invalid or expired', 400);
   }
 
   // ── 6. Create Supabase auth user ────────────────────────────────────────────
@@ -131,7 +131,7 @@ export async function POST(req: Request) {
   });
 
   if (createError || !authData?.user) {
-    return badRequest('signup_failed');
+    return errJson('signup_failed', 'account creation failed', 400);
   }
 
   const userId = authData.user.id;
@@ -145,21 +145,32 @@ export async function POST(req: Request) {
     // Roll back the auth user so the caller can retry without being locked
     // out by duplicate-email on the next createUser.
     await service.auth.admin.deleteUser(userId);
-    return NextResponse.json({ error: 'signup_failed' }, { status: 500 });
+    return errJson('signup_failed', 'account provisioning failed', 500);
   }
 
-  // ── 8. Mark invite as redeemed ──────────────────────────────────────────────
-  // Checked: if this fails silently, an attacker could replay the invite with
-  // a different email (admins.email UNIQUE won't help across users). Roll back
-  // the admin + auth user on failure. FK cascade removes the admins row.
-  const { error: redeemError } = await service
+  // ── 8. Mark invite as redeemed (CAS) ────────────────────────────────────────
+  // CAS guard: `.is('redeemed_at', null)` makes the UPDATE no-op if a
+  // concurrent request already redeemed this invite. `.select('code')` lets
+  // us detect the race by checking returned rows length. Without this guard,
+  // two concurrent POSTs with the same code both pass the step-3 read-check
+  // and both succeed here, creating two admin accounts for one invite.
+  const { data: redeemed, error: redeemError } = await service
     .from('invite_codes')
     .update({ redeemed_by: userId, redeemed_at: new Date().toISOString() })
-    .eq('code', code);
+    .eq('code', code)
+    .is('redeemed_at', null)
+    .select('code');
 
   if (redeemError) {
     await service.auth.admin.deleteUser(userId);
-    return NextResponse.json({ error: 'signup_failed' }, { status: 500 });
+    return errJson('signup_failed', 'account provisioning failed', 500);
+  }
+
+  if (!redeemed || redeemed.length === 0) {
+    // Another request redeemed this invite between our read-check and write.
+    // Roll back auth user; the admins row will cascade via the FK.
+    await service.auth.admin.deleteUser(userId);
+    return errJson('race_lost', 'invite already redeemed', 409);
   }
 
   // ── 9. Audit log ─────────────────────────────────────────────────────────────
