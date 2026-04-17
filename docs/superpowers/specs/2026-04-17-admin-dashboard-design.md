@@ -86,7 +86,7 @@ Each admin gets 8 rows at 2FA setup.
 |---|---|---|
 | `id` | `uuid` PK default `gen_random_uuid()` | |
 | `actor_id` | `uuid` FK → `admins.id` | nullable for pre-auth events (e.g. failed login) |
-| `action` | `text` not null | enum of: `invite.created`, `invite.redeemed`, `login.success`, `login.failure`, `2fa.setup`, `2fa.verified`, `backup_code.used`, `admin.role_changed` |
+| `action` | `text` not null | enum of: `invite.created`, `invite.redeemed`, `login.success`, `login.failure`, `2fa.setup`, `2fa.verified`, `backup_code.used`, `admin.role_changed`, `admin.removed` |
 | `target_id` | `uuid` | nullable; the admin being acted upon, if different from actor |
 | `ip` | `inet` | |
 | `user_agent` | `text` | |
