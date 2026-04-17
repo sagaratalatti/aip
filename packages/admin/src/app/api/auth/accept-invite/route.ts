@@ -6,9 +6,19 @@ import { writeAuditLog } from '@/lib/auth/audit';
 
 export const runtime = 'nodejs';
 
+const roleEnum = z.enum(['super_admin', 'admin']);
+
 const bodySchema = z.object({
-  code: z.string().min(8).max(32),
-  email: z.string().email(),
+  code: z
+    .string()
+    .trim()
+    .min(8)
+    .max(32),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .email(),
   password: z.string().min(12),
 });
 
@@ -16,7 +26,29 @@ function badRequest(error: string, status = 400) {
   return NextResponse.json({ error }, { status });
 }
 
+/**
+ * Same-origin check for state-changing requests. We accept absent Origin
+ * (non-browser callers, tests) but reject a present Origin whose host does
+ * not match the request host. This blocks cross-site form POSTs without
+ * adding a full CSRF token flow; upgrade to tokens in Task 15.
+ */
+function sameOrigin(req: Request): boolean {
+  const origin = req.headers.get('origin');
+  if (!origin) return true;
+  const host = req.headers.get('host');
+  if (!host) return false;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(req: Request) {
+  if (!sameOrigin(req)) {
+    return badRequest('forbidden', 403);
+  }
+
   // ── 1. Validate body ────────────────────────────────────────────────────────
   let body: z.infer<typeof bodySchema>;
   try {
@@ -46,9 +78,19 @@ export async function POST(req: Request) {
     if (new Date(invite.expires_at) <= new Date()) {
       return badRequest('invalid_invite');
     }
-    role = invite.role as 'super_admin' | 'admin';
+    const parsed = roleEnum.safeParse(invite.role);
+    if (!parsed.success) {
+      return badRequest('invalid_invite');
+    }
+    role = parsed.data;
   } else if (!invite && code === process.env.BOOTSTRAP_INVITE_CODE) {
     // ── 4. Bootstrap flow ─────────────────────────────────────────────────────
+    // Race note: the count+insert is not serializable. If a legit invite is
+    // redeemed concurrently with a bootstrap attempt, the bootstrap may proceed
+    // with count=0 and insert a second super_admin. The risk is bounded by
+    // (a) bootstrap only matters in empty-DB deployments where there are no
+    // legit invites yet, and (b) the invite_codes PK catches same-code races
+    // below. Move to a Postgres RPC if stronger guarantees are needed.
     const { count } = await service
       .from('admins')
       .select('*', { head: true, count: 'exact' });
@@ -100,17 +142,25 @@ export async function POST(req: Request) {
     .insert({ id: userId, email, role });
 
   if (adminError) {
+    // Roll back the auth user so the caller can retry without being locked
+    // out by duplicate-email on the next createUser.
+    await service.auth.admin.deleteUser(userId);
     return NextResponse.json({ error: 'signup_failed' }, { status: 500 });
   }
 
   // ── 8. Mark invite as redeemed ──────────────────────────────────────────────
-  await service
+  // Checked: if this fails silently, an attacker could replay the invite with
+  // a different email (admins.email UNIQUE won't help across users). Roll back
+  // the admin + auth user on failure. FK cascade removes the admins row.
+  const { error: redeemError } = await service
     .from('invite_codes')
     .update({ redeemed_by: userId, redeemed_at: new Date().toISOString() })
     .eq('code', code);
-  // NOTE: error not checked — if this silently fails, the invite can be replayed
-  // (though admins.email UNIQUE constraint would reject duplicate signup attempts).
-  // Track as tech debt for Task 15 invite management.
+
+  if (redeemError) {
+    await service.auth.admin.deleteUser(userId);
+    return NextResponse.json({ error: 'signup_failed' }, { status: 500 });
+  }
 
   // ── 9. Audit log ─────────────────────────────────────────────────────────────
   const ip = req.headers.get('x-forwarded-for');

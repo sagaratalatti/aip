@@ -27,7 +27,11 @@ function InviteForm() {
       const res = await fetch('/api/auth/accept-invite', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ code, email, password }),
+        body: JSON.stringify({
+          code: code.trim(),
+          email: email.trim(),
+          password,
+        }),
       });
 
       const json = await res.json();

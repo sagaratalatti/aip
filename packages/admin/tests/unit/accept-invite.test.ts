@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // ─── Mocks ───────────────────────────────────────────────────────────────────
 
 const createUserMock = vi.fn();
+const deleteUserMock = vi.fn();
 const adminsInsertMock = vi.fn();
 const adminsCountMock = vi.fn();
 const inviteSelectMock = vi.fn();
@@ -15,6 +16,7 @@ vi.mock('@/lib/supabase/server', () => ({
     auth: {
       admin: {
         createUser: createUserMock,
+        deleteUser: deleteUserMock,
       },
     },
     from: (table: string) => {
@@ -59,6 +61,9 @@ function makeRequest(body: Record<string, unknown>, headers: Record<string, stri
     method: 'POST',
     headers: {
       'content-type': 'application/json',
+      // Provide matching Origin/Host by default so the same-origin check passes.
+      origin: 'http://localhost:3002',
+      host: 'localhost:3002',
       ...headers,
     },
     body: JSON.stringify(body),
@@ -199,5 +204,138 @@ describe('POST /api/auth/accept-invite', () => {
     expect(res.status).toBe(400);
     expect(json.error).toBe('invalid_invite');
     expect(adminsCountMock).toHaveBeenCalled();
+  });
+
+  it('6. zod rejects short password → 400 bad_request (no createUser)', async () => {
+    const res = await POST(
+      makeRequest({ ...validBody, password: 'short' }),
+    );
+    const json = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(json.error).toBe('bad_request');
+    expect(createUserMock).not.toHaveBeenCalled();
+  });
+
+  it('7. createUser failure → 400, admins never inserted, user never deleted', async () => {
+    inviteSelectMock.mockResolvedValue({
+      data: {
+        code: validBody.code,
+        role: 'admin',
+        redeemed_at: null,
+        expires_at: new Date(Date.now() + 3600_000).toISOString(),
+      },
+      error: null,
+    });
+    createUserMock.mockResolvedValue({
+      data: null,
+      error: { message: 'email already registered' },
+    });
+
+    const res = await POST(makeRequest(validBody));
+    const json = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(json.error).toBe('signup_failed');
+    expect(adminsInsertMock).not.toHaveBeenCalled();
+    expect(deleteUserMock).not.toHaveBeenCalled();
+  });
+
+  it('8. admins.insert failure → 500 + auth user rolled back (B1)', async () => {
+    inviteSelectMock.mockResolvedValue({
+      data: {
+        code: validBody.code,
+        role: 'admin',
+        redeemed_at: null,
+        expires_at: new Date(Date.now() + 3600_000).toISOString(),
+      },
+      error: null,
+    });
+    createUserMock.mockResolvedValue({
+      data: { user: { id: 'u-orphan' } },
+      error: null,
+    });
+    adminsInsertMock.mockResolvedValue({
+      error: { message: 'constraint violation' },
+    });
+    deleteUserMock.mockResolvedValue({ error: null });
+
+    const res = await POST(makeRequest(validBody));
+    const json = await res.json();
+
+    expect(res.status).toBe(500);
+    expect(json.error).toBe('signup_failed');
+    expect(deleteUserMock).toHaveBeenCalledWith('u-orphan');
+  });
+
+  it('9. invite redeem update failure → 500 + admin rolled back (B3 replay guard)', async () => {
+    inviteSelectMock.mockResolvedValue({
+      data: {
+        code: validBody.code,
+        role: 'admin',
+        redeemed_at: null,
+        expires_at: new Date(Date.now() + 3600_000).toISOString(),
+      },
+      error: null,
+    });
+    createUserMock.mockResolvedValue({
+      data: { user: { id: 'u-replay' } },
+      error: null,
+    });
+    adminsInsertMock.mockResolvedValue({ error: null });
+    inviteUpdateMock.mockResolvedValue({
+      error: { message: 'network error' },
+    });
+    deleteUserMock.mockResolvedValue({ error: null });
+
+    const res = await POST(makeRequest(validBody));
+    const json = await res.json();
+
+    expect(res.status).toBe(500);
+    expect(json.error).toBe('signup_failed');
+    expect(deleteUserMock).toHaveBeenCalledWith('u-replay');
+    expect(auditInsertMock).not.toHaveBeenCalled();
+  });
+
+  it('10. cross-origin POST → 403 forbidden', async () => {
+    const res = await POST(
+      makeRequest(validBody, { origin: 'http://evil.example.com' }),
+    );
+    const json = await res.json();
+
+    expect(res.status).toBe(403);
+    expect(json.error).toBe('forbidden');
+    expect(createUserMock).not.toHaveBeenCalled();
+  });
+
+  it('11. email normalized to lowercase and trimmed', async () => {
+    inviteSelectMock.mockResolvedValue({
+      data: {
+        code: validBody.code,
+        role: 'admin',
+        redeemed_at: null,
+        expires_at: new Date(Date.now() + 3600_000).toISOString(),
+      },
+      error: null,
+    });
+    createUserMock.mockResolvedValue({
+      data: { user: { id: 'u-norm' } },
+      error: null,
+    });
+    adminsInsertMock.mockResolvedValue({ error: null });
+    inviteUpdateMock.mockResolvedValue({ error: null });
+    auditInsertMock.mockResolvedValue({ error: null });
+
+    const res = await POST(
+      makeRequest({ ...validBody, email: '  Admin@Example.COM  ' }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(createUserMock).toHaveBeenCalledWith(
+      expect.objectContaining({ email: 'admin@example.com' }),
+    );
+    expect(adminsInsertMock).toHaveBeenCalledWith(
+      expect.objectContaining({ email: 'admin@example.com' }),
+    );
   });
 });
