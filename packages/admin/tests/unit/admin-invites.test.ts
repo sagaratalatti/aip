@@ -76,6 +76,19 @@ describe('POST /api/admin/invites', () => {
     expect(res.status).toBe(401);
   });
 
+  it('returns 401 when admin has not completed 2FA', async () => {
+    getUserMock.mockResolvedValue({ data: { user: { id: 'u1' } }, error: null });
+    adminSelectMock.mockResolvedValue({
+      data: { id: 'u1', email: 'a@b.co', role: 'super_admin', totp_verified_at: null },
+      error: null,
+    });
+    const res = await POST(makeRequest('POST', { role: 'admin' }));
+    const body = await res.json();
+    expect(res.status).toBe(401);
+    expect(body.error?.code).toBe('unauthorized');
+    expect(invitesInsertMock).not.toHaveBeenCalled();
+  });
+
   it('returns 403 for cross-origin POST', async () => {
     const res = await POST(makeRequest('POST', { role: 'admin' }, { origin: 'http://evil.example.com' }));
     expect(res.status).toBe(403);
@@ -110,11 +123,17 @@ describe('POST /api/admin/invites', () => {
     expect(body.code).toMatch(/^[A-Z2-7]{16}$/);
     expect(body.role).toBe('admin');
     expect(typeof body.expiresAt).toBe('string');
-    // Audit log metadata includes the created code and role — not sensitive
+    // Actor binding: invite row carries created_by and the returned code/role
+    expect(invitesInsertMock).toHaveBeenCalledWith(
+      expect.objectContaining({ created_by: 'u1', role: 'admin', code: body.code }),
+    );
+    // Audit log metadata logs only the last 4 chars of the code — never the
+    // full redemption token (see audit.ts metadata contract).
     expect(auditInsertMock).toHaveBeenCalled();
     const auditArg = auditInsertMock.mock.calls[0]?.[0];
     expect(auditArg?.action).toBe('invite.created');
-    expect(auditArg?.metadata).toEqual({ code: body.code, role: 'admin' });
+    expect(auditArg?.actor_id).toBe('u1');
+    expect(auditArg?.metadata).toEqual({ codeSuffix: body.code.slice(-4), role: 'admin' });
   });
 
   it('returns 500 when insert fails', async () => {

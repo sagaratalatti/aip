@@ -54,6 +54,7 @@ export async function getCurrentAdmin(): Promise<AdminSession | null> {
 export async function requireSuperAdmin(): Promise<AdminSession> {
   const s = await getCurrentAdmin();
   if (!s) throw new UnauthenticatedError();
+  if (!s.totpVerifiedAt || s.pendingTotp) throw new UnauthenticatedError();
   if (s.role !== 'super_admin') throw new ForbiddenError();
   return s;
 }

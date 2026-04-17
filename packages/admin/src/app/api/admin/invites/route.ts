@@ -98,7 +98,7 @@ export async function POST(req: Request) {
   await writeAuditLog({
     actorId: admin.userId,
     action: 'invite.created',
-    metadata: { code, role: body.role },
+    metadata: { codeSuffix: code.slice(-4), role: body.role },
     ip: req.headers.get('x-forwarded-for'),
     userAgent: req.headers.get('user-agent'),
   });

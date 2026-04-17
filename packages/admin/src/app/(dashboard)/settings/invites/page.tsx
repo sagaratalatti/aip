@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
 import {
   Table,
   TableHeader,
@@ -64,15 +65,19 @@ export default function InvitesPage() {
           <CardTitle>Generate invite</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex items-center gap-2">
-            <select
-              value={role}
-              onChange={(e) => setRole(e.target.value as InviteRole)}
-              className="rounded border bg-background px-2 py-1"
-            >
-              <option value="admin">admin</option>
-              <option value="super_admin">super_admin</option>
-            </select>
+          <div className="flex items-end gap-2">
+            <div className="space-y-1">
+              <Label htmlFor="invite-role">Role</Label>
+              <select
+                id="invite-role"
+                value={role}
+                onChange={(e) => setRole(e.target.value as InviteRole)}
+                className="rounded border bg-background px-2 py-1"
+              >
+                <option value="admin">admin</option>
+                <option value="super_admin">super_admin</option>
+              </select>
+            </div>
             <Button onClick={() => create.mutate()} disabled={create.isPending}>
               Generate
             </Button>
@@ -115,25 +120,33 @@ export default function InvitesPage() {
                   <TableCell colSpan={5}>Loading…</TableCell>
                 </TableRow>
               )}
-              {(data?.rows ?? []).map((r) => (
-                <TableRow key={r.code}>
-                  <TableCell className="font-mono text-xs">{r.code}</TableCell>
-                  <TableCell>
-                    <Badge>{r.role}</Badge>
-                  </TableCell>
-                  <TableCell>{new Date(r.created_at).toLocaleDateString()}</TableCell>
-                  <TableCell>{new Date(r.expires_at).toLocaleDateString()}</TableCell>
-                  <TableCell>
-                    {r.redeemed_at ? (
-                      <Badge variant="secondary">redeemed</Badge>
-                    ) : new Date(r.expires_at) < new Date() ? (
-                      <Badge variant="destructive">expired</Badge>
-                    ) : (
-                      <Badge>active</Badge>
-                    )}
+              {!isLoading &&
+                (data?.rows ?? []).map((r) => (
+                  <TableRow key={r.code}>
+                    <TableCell className="font-mono text-xs">{r.code}</TableCell>
+                    <TableCell>
+                      <Badge>{r.role}</Badge>
+                    </TableCell>
+                    <TableCell>{new Date(r.created_at).toLocaleDateString()}</TableCell>
+                    <TableCell>{new Date(r.expires_at).toLocaleDateString()}</TableCell>
+                    <TableCell>
+                      {r.redeemed_at ? (
+                        <Badge variant="secondary">redeemed</Badge>
+                      ) : new Date(r.expires_at) < new Date() ? (
+                        <Badge variant="destructive">expired</Badge>
+                      ) : (
+                        <Badge>active</Badge>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              {!isLoading && (data?.rows ?? []).length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center text-muted-foreground">
+                    No invites yet
                   </TableCell>
                 </TableRow>
-              ))}
+              )}
             </TableBody>
           </Table>
         </CardContent>
