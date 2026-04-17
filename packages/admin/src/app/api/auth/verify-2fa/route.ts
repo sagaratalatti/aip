@@ -118,13 +118,28 @@ export async function POST(req: Request) {
       return errJson('invalid_token', 'wrong code', 400);
     }
 
-    // D3: Persist step BEFORE issuing success response
-    const { error: stepErr } = await svc
+    // D3: Persist step BEFORE issuing success response — CAS to prevent
+    // concurrent requests from bypassing replay defense (Fix 2).
+    const { data: stepUpdate, error: stepErr } = await svc
       .from('admins')
       .update({ last_totp_step: step })
-      .eq('id', admin.id);
+      .eq('id', admin.id)
+      .or(`last_totp_step.is.null,last_totp_step.lt.${step}`)
+      .select('id');
+
     if (stepErr) {
       return errJson('internal', 'Failed to persist TOTP step', 500);
+    }
+    if (!stepUpdate || stepUpdate.length === 0) {
+      // Lost the race — another concurrent request persisted an equal-or-higher step.
+      await writeAuditLog({
+        actorId: admin.id,
+        action: 'login.failure',
+        ip,
+        userAgent: ua,
+        metadata: { reason: 'totp_replay' },
+      });
+      return errJson('invalid_token', 'wrong code', 400);
     }
   } else if (body.backupCode) {
     // Backup code path
@@ -153,8 +168,28 @@ export async function POST(req: Request) {
       return errJson('invalid_token', 'wrong code', 400);
     }
 
-    // Mark backup code as used
-    await svc.from('backup_codes').update({ used_at: new Date().toISOString() }).eq('id', matchedId);
+    // Mark backup code as used — CAS: only update if still unused (Fix 1).
+    const { data: updated, error: useErr } = await svc
+      .from('backup_codes')
+      .update({ used_at: new Date().toISOString() })
+      .eq('id', matchedId)
+      .is('used_at', null)
+      .select('id');
+
+    if (useErr) {
+      return errJson('internal', 'Failed to consume backup code', 500);
+    }
+    if (!updated || updated.length === 0) {
+      // Lost the race — another request consumed this code first.
+      await writeAuditLog({
+        actorId: admin.id,
+        action: 'login.failure',
+        ip,
+        userAgent: ua,
+        metadata: { reason: 'bad_backup' },
+      });
+      return errJson('invalid_token', 'wrong code', 400);
+    }
     await writeAuditLog({
       actorId: admin.id,
       action: 'backup_code.used',
@@ -164,8 +199,7 @@ export async function POST(req: Request) {
   }
 
   // 6. Clear pending_totp cookie (server-side — D9: don't double-clear on client)
-  const cookieStore2 = cookies();
-  cookieStore2.set('pending_totp', '', { path: '/', maxAge: 0 });
+  cookieStore.set('pending_totp', '', { path: '/', maxAge: 0 });
 
   // 7. Update last_login_at
   await svc.from('admins').update({ last_login_at: new Date().toISOString() }).eq('id', admin.id);

@@ -38,6 +38,11 @@ export function verifyTotp(secretBase32: string, token: string): boolean {
  * null on failure. Callers persist the step and reject any future code whose
  * step is ≤ the stored value — this blocks reuse of a leaked code inside the
  * ±30s window.
+ *
+ * **Return type is `number`, not `bigint`.** This relies on supabase-js
+ * converting the Postgres `bigint` column to a JS `number` (the default
+ * behaviour). If the project ever enables supabase-js bigint mode, update
+ * this function's return type and the comparison in the verify-2fa route.
  */
 export function verifyTotpStep(secretBase32: string, token: string): number | null {
   const totp = new TOTP({ secret: Secret.fromBase32(secretBase32), digits: 6, period: 30 });

@@ -7,9 +7,35 @@ import { hashBackupCode } from '@/lib/auth/backup-codes';
 
 const getUserMock = vi.fn();
 const adminSelectMock = vi.fn();
-const adminUpdateMock = vi.fn();
+
+/**
+ * Captures the object passed to admins.update(). Inspected in replay test.
+ * Shape: called as update(obj) → chainable result.
+ */
+const adminUpdateCapture = vi.fn();
+
+/**
+ * Terminal mock for the TOTP step CAS path:
+ *   .update(obj).eq().or().select('id')
+ * Returns { data, error }.
+ */
+const adminStepSelectMock = vi.fn();
+
+/**
+ * Terminal mock for the last_login_at path:
+ *   await .update(obj).eq()   (awaited directly as thenable)
+ * Returns { error }.
+ */
+const adminLoginEqMock = vi.fn();
+
 const backupListMock = vi.fn();
+/**
+ * Terminal mock for the backup code CAS path:
+ *   .update(obj).eq().is().select('id')
+ * Returns { data, error }.
+ */
 const backupUpdateMock = vi.fn();
+
 const auditInsertMock = vi.fn();
 
 vi.mock('@/lib/supabase/server', () => ({
@@ -19,13 +45,35 @@ vi.mock('@/lib/supabase/server', () => ({
       if (t === 'admins') {
         return {
           select: () => ({ eq: () => ({ single: adminSelectMock }) }),
-          update: () => ({ eq: adminUpdateMock }),
+          update: (obj: unknown) => {
+            adminUpdateCapture(obj);
+            return {
+              eq: () => ({
+                // TOTP step CAS path: .or().select()
+                or: () => ({
+                  select: adminStepSelectMock,
+                }),
+                // last_login_at path: awaited directly as a thenable
+                then: (
+                  onFulfilled: (v: unknown) => unknown,
+                  onRejected?: (e: unknown) => unknown,
+                ) => adminLoginEqMock().then(onFulfilled, onRejected),
+              }),
+            };
+          },
         };
       }
       if (t === 'backup_codes') {
         return {
           select: () => ({ eq: () => ({ is: () => backupListMock() }) }),
-          update: () => ({ eq: backupUpdateMock }),
+          // Backup CAS path: .update().eq().is().select()
+          update: () => ({
+            eq: () => ({
+              is: () => ({
+                select: backupUpdateMock,
+              }),
+            }),
+          }),
         };
       }
       if (t === 'audit_log') {
@@ -74,7 +122,12 @@ beforeEach(() => {
   process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-role-key';
   // Default: audit always succeeds unless test overrides
   auditInsertMock.mockResolvedValue({ error: null });
-  adminUpdateMock.mockResolvedValue({ error: null });
+  // Default: TOTP step CAS wins — returns one affected row
+  adminStepSelectMock.mockResolvedValue({ data: [{ id: 'u1' }], error: null });
+  // Default: last_login_at update succeeds
+  adminLoginEqMock.mockResolvedValue({ error: null });
+  // Default: backup code CAS succeeds — returns one affected row
+  backupUpdateMock.mockResolvedValue({ data: [{ id: 'bc1' }], error: null });
 });
 
 // ─── Tests ───────────────────────────────────────────────────────────────────
@@ -103,8 +156,8 @@ describe('POST /api/auth/verify-2fa', () => {
     expect(res.status).toBe(200);
     expect(json.ok).toBe(true);
     expect(json.next).toBe('/');
-    // Must persist last_totp_step
-    expect(adminUpdateMock).toHaveBeenCalled();
+    // CAS step update must have been called
+    expect(adminStepSelectMock).toHaveBeenCalled();
   });
 
   // ── Happy path: backup code ─────────────────────────────────────────────────
@@ -124,7 +177,8 @@ describe('POST /api/auth/verify-2fa', () => {
       },
     });
     backupListMock.mockResolvedValue({ data: [{ id: 'bc1', code_hash: hash }] });
-    backupUpdateMock.mockResolvedValue({ error: null });
+    // CAS succeeds — returns one row
+    backupUpdateMock.mockResolvedValue({ data: [{ id: 'bc1' }], error: null });
 
     const res = await POST(makeRequest({ backupCode: plain }));
     const json = await res.json();
@@ -132,7 +186,8 @@ describe('POST /api/auth/verify-2fa', () => {
     expect(res.status).toBe(200);
     expect(json.ok).toBe(true);
     expect(backupUpdateMock).toHaveBeenCalled();
-    expect(adminUpdateMock).toHaveBeenCalled();
+    // last_login_at update must also be called
+    expect(adminLoginEqMock).toHaveBeenCalled();
   });
 
   // ── Wrong TOTP ─────────────────────────────────────────────────────────────
@@ -156,7 +211,7 @@ describe('POST /api/auth/verify-2fa', () => {
     expect(res.status).toBe(400);
     expect(json.error?.code).toBe('invalid_token');
     // Step update must NOT be called on failure
-    expect(adminUpdateMock).not.toHaveBeenCalled();
+    expect(adminStepSelectMock).not.toHaveBeenCalled();
   });
 
   // ── No session ─────────────────────────────────────────────────────────────
@@ -175,7 +230,7 @@ describe('POST /api/auth/verify-2fa', () => {
 
   it('rejects TOTP replay: second call with same token → 400 invalid_token', async () => {
     const secret = generateTotpSecret();
-    const { TOTP, Secret, Secret: OTPSecret } = await import('otpauth');
+    const { TOTP, Secret: OTPSecret } = await import('otpauth');
     const token = new TOTP({ secret: OTPSecret.fromBase32(secret), digits: 6, period: 30 }).generate();
     const encryptedSecret = encryptSecret(secret);
 
@@ -194,22 +249,25 @@ describe('POST /api/auth/verify-2fa', () => {
         last_totp_step: null,
       },
     });
-    adminUpdateMock.mockResolvedValue({ error: null });
+    // CAS wins on first call
+    adminStepSelectMock.mockResolvedValueOnce({ data: [{ id: 'u1' }], error: null });
 
     const res1 = await POST(makeRequest({ token }));
     expect(res1.status).toBe(200);
 
-    // Verify that adminUpdateMock was called with last_totp_step
-    const updateCalls = adminUpdateMock.mock.calls;
-    // The update call contains the step value
-    const stepUpdateCall = updateCalls.find((args) => {
-      const updateObj = args[0];
-      // adminUpdateMock receives the .eq() argument, but the actual object
-      // passed to update() is captured differently depending on mock structure.
-      // Check via the full mock call chain from the mock factory.
-      return updateObj !== undefined;
-    });
-    expect(stepUpdateCall).toBeDefined();
+    // Fix 3: tightened assertion — the update() arg capture must contain last_totp_step.
+    // adminUpdateCapture is called with the object passed to .update(obj).
+    expect(adminUpdateCapture).toHaveBeenCalledWith(
+      expect.objectContaining({ last_totp_step: expect.any(Number) }),
+    );
+    const stepCall = adminUpdateCapture.mock.calls.find(
+      (c) => typeof c[0]?.last_totp_step === 'number',
+    );
+    expect(stepCall).toBeDefined();
+    const persistedStep = stepCall![0].last_totp_step as number;
+    expect(persistedStep).toBeGreaterThan(0);
+    // The persisted step must match what verifyTotpStep computed
+    expect(persistedStep).toBe(expectedStep);
 
     // Second call: same token, but now last_totp_step is set to the used step
     getUserMock.mockResolvedValue({ data: { user: { id: 'u1' } } });
@@ -218,7 +276,7 @@ describe('POST /api/auth/verify-2fa', () => {
         id: 'u1',
         totp_secret: encryptedSecret,
         totp_verified_at: '2026-01-01T00:00:00Z',
-        last_totp_step: expectedStep, // step already used
+        last_totp_step: persistedStep, // step already used
       },
     });
 
@@ -227,6 +285,66 @@ describe('POST /api/auth/verify-2fa', () => {
 
     expect(res2.status).toBe(400);
     expect(json2.error?.code).toBe('invalid_token');
+  });
+
+  // ── Fix 4: TOTP step-update failure → 500 ─────────────────────────────────
+
+  it('rejects when last_totp_step update fails → 500 internal', async () => {
+    const secret = generateTotpSecret();
+    const { TOTP, Secret } = await import('otpauth');
+    const token = new TOTP({ secret: Secret.fromBase32(secret), digits: 6, period: 30 }).generate();
+
+    getUserMock.mockResolvedValue({ data: { user: { id: 'u1' } } });
+    adminSelectMock.mockResolvedValue({
+      data: {
+        id: 'u1',
+        totp_secret: encryptSecret(secret),
+        totp_verified_at: '2026-01-01T00:00:00Z',
+        last_totp_step: null,
+      },
+    });
+    // Step CAS returns a DB error
+    adminStepSelectMock.mockResolvedValueOnce({ data: null, error: { message: 'db down' } });
+
+    const res = await POST(makeRequest({ token }));
+    const json = await res.json();
+
+    expect(res.status).toBe(500);
+    expect(json.error?.code).toBe('internal');
+    // Must not have cleared pending_totp or audited success
+    expect(auditInsertMock).not.toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'login.success' }),
+    );
+  });
+
+  // ── Fix 4 (optional): TOTP step CAS race-lost → 400 ──────────────────────
+
+  it('rejects when step CAS returns 0 rows (race lost) → 400 invalid_token', async () => {
+    const secret = generateTotpSecret();
+    const { TOTP, Secret } = await import('otpauth');
+    const token = new TOTP({ secret: Secret.fromBase32(secret), digits: 6, period: 30 }).generate();
+
+    getUserMock.mockResolvedValue({ data: { user: { id: 'u1' } } });
+    adminSelectMock.mockResolvedValue({
+      data: {
+        id: 'u1',
+        totp_secret: encryptSecret(secret),
+        totp_verified_at: '2026-01-01T00:00:00Z',
+        last_totp_step: null,
+      },
+    });
+    // CAS lost the race — 0 rows updated
+    adminStepSelectMock.mockResolvedValueOnce({ data: [], error: null });
+
+    const res = await POST(makeRequest({ token }));
+    const json = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(json.error?.code).toBe('invalid_token');
+    // Must not audit success
+    expect(auditInsertMock).not.toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'login.success' }),
+    );
   });
 
   // ── D8: Bad input format ───────────────────────────────────────────────────
