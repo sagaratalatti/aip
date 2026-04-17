@@ -259,6 +259,18 @@ contract AgentRankTest is TestSetup {
         assertEq(agentRank.getEpoch(), 2);
     }
 
+    function test_batchUpdateRanks_revertsOnLengthMismatch() public {
+        bytes32[] memory fps = new bytes32[](2);
+        fps[0] = aliceAgent;
+        fps[1] = bobAgent;
+        uint256[] memory ranks = new uint256[](1);
+        ranks[0] = 500;
+
+        vm.prank(oracle);
+        vm.expectRevert(abi.encodeWithSelector(Errors.ArrayLengthMismatch.selector));
+        agentRank.batchUpdateRanks(fps, ranks, 1);
+    }
+
     // ============================================================
     // Task 8: Decayed Rank and Governance (7 tests)
     // ============================================================

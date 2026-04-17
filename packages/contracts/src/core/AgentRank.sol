@@ -136,7 +136,7 @@ contract AgentRank is IAgentRank, AccessControl {
         if (epoch <= currentEpoch) revert Errors.StaleEpoch(epoch, currentEpoch);
 
         uint256 len = fingerprints.length;
-        if (len != ranks.length) revert Errors.InvalidMetricId(0);
+        if (len != ranks.length) revert Errors.ArrayLengthMismatch();
 
         for (uint256 i = 0; i < len;) {
             if (ranks[i] > Constants.MAX_SCORE) revert Errors.ScoreOutOfRange(ranks[i]);
@@ -155,6 +155,7 @@ contract AgentRank is IAgentRank, AccessControl {
 
     /// @inheritdoc IAgentRank
     function setMaxEndorsements(uint256 newMax) external onlyRole(Constants.GOVERNANCE_ROLE) {
+        if (newMax == 0) revert Errors.InvalidMaxEndorsements();
         uint256 oldMax = maxEndorsements;
         maxEndorsements = newMax;
         emit Events.MaxEndorsementsUpdated(oldMax, newMax);
@@ -172,8 +173,8 @@ contract AgentRank is IAgentRank, AccessControl {
     }
 
     function _requireActive(bytes32 fingerprint) internal view {
-        if (!agentIdentity.agentExists(fingerprint)) revert Errors.AgentNotFound(fingerprint);
-        (, IAgentIdentity.AgentData memory data) = agentIdentity.verifyFingerprint(fingerprint);
+        (bool exists, IAgentIdentity.AgentData memory data) = agentIdentity.verifyFingerprint(fingerprint);
+        if (!exists) revert Errors.AgentNotFound(fingerprint);
         if (data.state != Constants.STATE_ACTIVE) revert Errors.AgentNotActive(fingerprint);
     }
 }

@@ -61,4 +61,6 @@ library Errors {
     error MaxEndorsementsReached(bytes32 fingerprint, uint256 max);
     error StaleEpoch(uint256 provided, uint256 current);
     error NotAgentOwner(bytes32 fingerprint, address caller);
+    error ArrayLengthMismatch();
+    error InvalidMaxEndorsements();
 }
