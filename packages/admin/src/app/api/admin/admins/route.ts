@@ -43,7 +43,7 @@ export async function GET() {
   const service = createServiceClient();
   const { data, error } = await service
     .from('admins')
-    .select('id, email, role, created_at')
+    .select('id, email, role, created_at, last_login_at')
     .order('created_at', { ascending: false });
 
   if (error) {

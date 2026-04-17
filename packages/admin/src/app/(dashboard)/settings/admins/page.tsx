@@ -21,6 +21,7 @@ type Row = {
   email: string;
   role: AdminRole;
   created_at: string;
+  last_login_at: string | null;
 };
 
 export default function AdminsPage() {
@@ -69,13 +70,14 @@ export default function AdminsPage() {
                 <TableHead>Email</TableHead>
                 <TableHead>Role</TableHead>
                 <TableHead>Created</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead>Last login</TableHead>
+                <TableHead className="text-right"></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading && (
                 <TableRow>
-                  <TableCell colSpan={4}>Loading…</TableCell>
+                  <TableCell colSpan={5}>Loading…</TableCell>
                 </TableRow>
               )}
               {!isLoading &&
@@ -86,6 +88,9 @@ export default function AdminsPage() {
                       <Badge>{r.role}</Badge>
                     </TableCell>
                     <TableCell>{new Date(r.created_at).toLocaleDateString()}</TableCell>
+                    <TableCell>
+                      {r.last_login_at ? new Date(r.last_login_at).toLocaleString() : '—'}
+                    </TableCell>
                     <TableCell className="text-right">
                       <Button
                         variant="destructive"
@@ -104,7 +109,7 @@ export default function AdminsPage() {
                 ))}
               {!isLoading && (data?.rows ?? []).length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={4} className="text-center text-muted-foreground">
+                  <TableCell colSpan={5} className="text-center text-muted-foreground">
                     No admins yet
                   </TableCell>
                 </TableRow>
