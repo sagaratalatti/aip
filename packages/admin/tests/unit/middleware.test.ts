@@ -101,4 +101,40 @@ describe('middleware', () => {
     // getUserMock should NOT have been called
     expect(getUserMock).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['/invite'],
+    ['/invite/abc123'],
+    ['/setup-2fa'],
+    ['/verify-2fa'],
+    ['/api/auth/callback'],
+    ['/_next/chunk.js'],
+    ['/static/logo.png'],
+  ])('bypasses the gate for %s regardless of session state', async (path) => {
+    const req = makeRequest(path);
+    const res = await middleware(req);
+
+    expect(res.status).toBe(200);
+    expect(getUserMock).not.toHaveBeenCalled();
+  });
+
+  it('does NOT bypass lookalike paths (e.g. /loginfoo)', async () => {
+    getUserMock.mockResolvedValue({ data: { user: null } });
+
+    const req = makeRequest('/loginfoo');
+    const res = await middleware(req);
+
+    expect(res.status).toBe(307);
+    expect(res.headers.get('location')).toMatch('/login');
+  });
+
+  it('bypasses /verify-2fa even when pending_totp cookie is set (no infinite loop)', async () => {
+    // Regression guard: if /verify-2fa ever leaves AUTH_PATHS, the pending_totp
+    // branch would redirect to itself forever.
+    const req = makeRequest('/verify-2fa', { pending_totp: '1' });
+    const res = await middleware(req);
+
+    expect(res.status).toBe(200);
+    expect(getUserMock).not.toHaveBeenCalled();
+  });
 });

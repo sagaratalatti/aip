@@ -67,3 +67,6 @@ export async function middleware(req: NextRequest): Promise<NextResponse> {
 export const config = {
   matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
 };
+
+// Supabase SSR touches Node-only APIs; stick to the nodejs runtime.
+export const runtime = 'nodejs';
