@@ -7,13 +7,27 @@ export async function treasuryRoutes(app: FastifyInstance) {
 
   app.get('/treasury', { schema: { tags: ['dao'] } }, async () => {
     const feeCollector = process.env.FEE_COLLECTOR_ADDRESS as Address | undefined;
-    const balance = feeCollector
-      ? await client.getBalance({ address: feeCollector })
-      : 0n;
+    let balance: bigint = 0n;
+    if (feeCollector) {
+      try {
+        balance = await client.getBalance({ address: feeCollector });
+      } catch (err) {
+        app.log.warn({ err }, '[dao-routes] treasury getBalance failed');
+      }
+    }
     const tokenAddr = app.config.DAO_TOKEN_ADDRESS as Address | undefined;
-    const supply = tokenAddr
-      ? ((await client.readContract({ abi: AIPTokenABI, address: tokenAddr, functionName: 'totalSupply' })) as bigint)
-      : 0n;
+    let supply: bigint = 0n;
+    if (tokenAddr) {
+      try {
+        supply = (await client.readContract({
+          abi: AIPTokenABI,
+          address: tokenAddr,
+          functionName: 'totalSupply',
+        })) as bigint;
+      } catch (err) {
+        app.log.warn({ err }, '[dao-routes] treasury totalSupply readContract failed');
+      }
+    }
     return {
       feeCollectorBalance: balance.toString(),
       totalSupply: supply.toString(),
