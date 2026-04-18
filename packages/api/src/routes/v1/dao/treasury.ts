@@ -3,8 +3,9 @@ import { createPublicClient, http, type Address } from 'viem';
 import { AIPTokenABI } from '@aip/shared';
 
 export async function treasuryRoutes(app: FastifyInstance) {
+  const client = createPublicClient({ transport: http(app.config.RPC_URL) });
+
   app.get('/treasury', { schema: { tags: ['dao'] } }, async () => {
-    const client = createPublicClient({ transport: http(app.config.RPC_URL) });
     const feeCollector = process.env.FEE_COLLECTOR_ADDRESS as Address | undefined;
     const balance = feeCollector
       ? await client.getBalance({ address: feeCollector })

@@ -3,8 +3,9 @@ import { createPublicClient, http } from 'viem';
 import { getSupabase } from '../../../config/database.js';
 
 export async function healthRoutes(app: FastifyInstance) {
+  const client = createPublicClient({ transport: http(app.config.RPC_URL) });
+
   app.get('/health', { schema: { tags: ['dao'] } }, async () => {
-    const client = createPublicClient({ transport: http(app.config.RPC_URL) });
     const head = await client.getBlockNumber();
     const supabase = getSupabase(app.config.SUPABASE_URL, app.config.SUPABASE_SERVICE_KEY);
     const { data, error } = await supabase.from('dao_indexer_state').select('stream, last_block');
