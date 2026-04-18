@@ -2,13 +2,8 @@
 pragma solidity ^0.8.20;
 
 import {Script, console} from "forge-std/Script.sol";
-import {AccessControl} from "@openzeppelin/contracts/access/AccessControl.sol";
+import {IAccessControl} from "@openzeppelin/contracts/access/IAccessControl.sol";
 import {Constants} from "../src/utils/Constants.sol";
-
-interface IAccessControlled {
-    function grantRole(bytes32 role, address account) external;
-    function renounceRole(bytes32 role, address account) external;
-}
 
 contract TransferGovernance is Script {
     function run() external {
@@ -30,15 +25,10 @@ contract TransferGovernance is Script {
                 console.log("Skipping zero-address target at index", i);
                 continue;
             }
-            IAccessControlled target = IAccessControlled(targets[i]);
+            IAccessControl target = IAccessControl(targets[i]);
             target.grantRole(Constants.GOVERNANCE_ROLE, timelock);
             target.renounceRole(Constants.GOVERNANCE_ROLE, deployer);
             console.log("Transferred GOVERNANCE_ROLE on", targets[i]);
-        }
-        // Transfer DEFAULT_ADMIN_ROLE (0x00) on the DisputeCouncil (targets[4]) to the Timelock.
-        if (targets[4] != address(0)) {
-            IAccessControlled(targets[4]).grantRole(0x00, timelock);
-            IAccessControlled(targets[4]).renounceRole(0x00, deployer);
         }
         vm.stopBroadcast();
     }

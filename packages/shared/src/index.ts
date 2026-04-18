@@ -7,6 +7,7 @@ export * from './types/lifecycle.js';
 export * from './types/common.js';
 
 // Constants
+export * from './addresses.js';
 export * from './constants/chains.js';
 export * from './constants/contracts.js';
 export * from './constants/reputation.js';
