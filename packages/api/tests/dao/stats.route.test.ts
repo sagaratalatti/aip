@@ -53,6 +53,6 @@ describe('GET /v1/dao/stats', () => {
     const res = await app.inject({ method: 'GET', url: '/v1/dao/stats' });
     expect(res.statusCode).toBe(200);
     const body = res.json();
-    expect(body).toEqual({ totalProposals: 0, activeProposals: 0, councilSize: 0 });
+    expect(body).toEqual({ totalProposals: 0, openProposals: 0, councilSize: 0 });
   });
 });
