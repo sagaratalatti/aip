@@ -16,7 +16,7 @@ A3=0x90F79bf6EB2c4f870365E785982E1f101E93b906
 echo "=== Seeding tokens ==="
 cd packages/contracts
 PRIVATE_KEY=$PK0 DAO_SEED_ACCOUNT_1=$A1 DAO_SEED_ACCOUNT_2=$A2 DAO_SEED_ACCOUNT_3=$A3 \
-  forge script script/DaoExercise.s.sol --rpc-url $RPC --broadcast
+  forge script script/DaoExercise.s.sol --rpc-url "$RPC" --broadcast
 cd ../..
 
 echo "=== Self-delegating from 3 accounts ==="
@@ -24,17 +24,18 @@ for pk in \
   0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d \
   0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a \
   0x7c852118294e51e653712a81e05800f419141751be58f605c371e15141b007a6; do
-  cast send --rpc-url $RPC --private-key $pk $DAO_TOKEN_ADDRESS "delegate(address)" "$(cast wallet address $pk)" > /dev/null
+  cast send --rpc-url "$RPC" --private-key "$pk" "$DAO_TOKEN_ADDRESS" "delegate(address)" "$(cast wallet address "$pk")" > /dev/null
 done
 
 echo "=== Creating a set_param proposal (registrationFee = 1000) ==="
 CALLDATA=$(cast calldata "setRegistrationFee(uint256)" 1000)
-TX=$(cast send --rpc-url $RPC --private-key 0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d \
-  $DAO_GOVERNOR_ADDRESS "propose(address[],uint256[],bytes[],string)" \
-  "[$FEE_COLLECTOR_ADDRESS]" "[0]" "[$CALLDATA]" "Set registration fee to 1000 wei")
+# requires jq (preinstalled on macOS, apt install jq on Debian)
+TX=$(cast send --json --rpc-url "$RPC" --private-key 0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d \
+  "$DAO_GOVERNOR_ADDRESS" "propose(address[],uint256[],bytes[],string)" \
+  "[$FEE_COLLECTOR_ADDRESS]" "[0]" "[$CALLDATA]" "Set registration fee to 1000 wei" | jq -r .transactionHash)
 echo "Proposal tx: $TX"
 
-echo "=== Mining votingDelay + 1 blocks ==="
+echo "=== Mining 2 blocks to cross votingDelay ==="
 cast rpc anvil_mine 2 > /dev/null
 
 echo "=== DONE. Inspect on http://127.0.0.1:3003/proposals ==="
