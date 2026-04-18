@@ -1,0 +1,50 @@
+// packages/dao-portal/src/app/page.tsx
+'use client';
+import { motion } from 'framer-motion';
+import Link from 'next/link';
+import { useQuery } from '@tanstack/react-query';
+import { Nav } from '@/components/nav';
+import { IndexerHealth } from '@/components/indexer-health';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { fadeInUp, staggerContainer } from '@/lib/animations';
+import { daoFetch } from '@/lib/api';
+
+type Stats = { totalProposals: number; openProposals: number; councilSize: number };
+
+export default function Home() {
+  const { data } = useQuery({ queryKey: ['dao', 'stats'], queryFn: () => daoFetch<Stats>('/stats') });
+  return (
+    <>
+      <Nav />
+      <main className="mx-auto max-w-5xl px-6 py-10">
+        <motion.section variants={staggerContainer} initial="hidden" animate="visible">
+          <motion.h1 variants={fadeInUp} className="text-4xl font-bold tracking-tight">AIP governance</motion.h1>
+          <motion.p variants={fadeInUp} className="mt-3 text-muted-foreground max-w-xl">
+            Vote on proposals, resolve disputes, delegate voting power. All actions are on-chain.
+          </motion.p>
+          <motion.div variants={fadeInUp} className="mt-6 flex gap-3">
+            <Link href="/proposals"><Button>Browse proposals</Button></Link>
+            <Link href="/proposals/new"><Button variant="outline">Create proposal</Button></Link>
+          </motion.div>
+        </motion.section>
+
+        <motion.div variants={staggerContainer} initial="hidden" animate="visible" className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-4">
+          {[
+            { label: 'Open proposals', value: data?.openProposals ?? 0 },
+            { label: 'Total proposals', value: data?.totalProposals ?? 0 },
+            { label: 'Council members', value: data?.councilSize ?? 0 },
+          ].map((s) => (
+            <motion.div key={s.label} variants={fadeInUp}>
+              <Card>
+                <CardHeader><CardTitle className="text-sm text-muted-foreground">{s.label}</CardTitle></CardHeader>
+                <CardContent><div className="text-3xl font-semibold">{s.value}</div></CardContent>
+              </Card>
+            </motion.div>
+          ))}
+        </motion.div>
+      </main>
+      <IndexerHealth />
+    </>
+  );
+}
