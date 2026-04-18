@@ -77,6 +77,7 @@ export class DaoIndexer {
   }
 
   private async processLogs(stream: DaoIndexerStream, logs: Log[]): Promise<void> {
+    const blockCache = new Map<bigint, Awaited<ReturnType<typeof this.opts.publicClient.getBlock>>>();
     for (const log of logs) {
       if (stream === 'governor') {
         let decoded: any;
@@ -93,7 +94,12 @@ export class DaoIndexer {
         } catch {
           continue;
         }
-        const block = await this.opts.publicClient.getBlock({ blockNumber: log.blockNumber! });
+        const bn = log.blockNumber!;
+        let block = blockCache.get(bn);
+        if (!block) {
+          block = await this.opts.publicClient.getBlock({ blockNumber: bn });
+          blockCache.set(bn, block);
+        }
         await this.handleCouncilDecoded(decoded, block);
       } else {
         let decoded: any;
