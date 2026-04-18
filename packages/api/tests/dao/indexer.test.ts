@@ -25,6 +25,7 @@ describe('DaoIndexer', () => {
       governorAddress: '0xabc',
       tokenAddress: '0xdef',
       councilAddress: '0x123',
+      knownAddresses: {},
       batchSize: 500,
       reorgDepth: 12,
     });

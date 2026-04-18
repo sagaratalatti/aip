@@ -1,5 +1,8 @@
 import type { PublicClient, Address, Log } from 'viem';
+import { decodeEventLog } from 'viem';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { AIPGovernorABI } from '@aip/shared';
+import { detectTemplate, type KnownAddresses } from './templateDetection.js';
 
 export type DaoIndexerStream = 'governor' | 'council' | 'token';
 
@@ -9,6 +12,7 @@ export interface DaoIndexerOpts {
   governorAddress: Address;
   tokenAddress: Address;
   councilAddress: Address;
+  knownAddresses: KnownAddresses;
   batchSize: number;
   reorgDepth: number;
 }
@@ -72,7 +76,80 @@ export class DaoIndexer {
     return this.opts.tokenAddress;
   }
 
-  private async processLogs(_stream: DaoIndexerStream, _logs: Log[]): Promise<void> {
-    // Per-stream handlers added in Tasks 5–6.
+  private async processLogs(stream: DaoIndexerStream, logs: Log[]): Promise<void> {
+    if (stream !== 'governor') return; // Council+token in Task 6
+    for (const log of logs) {
+      // viem's return type is complex; runtime shape validated by switch on eventName
+      let decoded: any;
+      try {
+        decoded = decodeEventLog({ abi: AIPGovernorABI, data: log.data, topics: log.topics });
+      } catch {
+        continue; // non-matching topic, ignore
+      }
+      switch (decoded.eventName) {
+        case 'ProposalCreated': {
+          const a = decoded.args as any;
+          const det = detectTemplate({
+            targets: a.targets as Address[],
+            calldatas: a.calldatas,
+            knownAddresses: this.opts.knownAddresses,
+          });
+          const { error } = await this.opts.supabase.from('dao_proposals').upsert({
+            id: a.proposalId.toString(),
+            proposer: a.proposer,
+            description: a.description,
+            targets: a.targets,
+            values_wei: (a.values as bigint[]).map((v) => v.toString()),
+            calldatas: a.calldatas,
+            vote_start: Number(a.voteStart),
+            vote_end: Number(a.voteEnd),
+            template: det.template,
+            template_data: det.data,
+            tx_hash: log.transactionHash,
+            block_number: Number(log.blockNumber),
+          }, { onConflict: 'id' });
+          if (error) throw new Error(`[dao-indexer] upsert dao_proposals (ProposalCreated) failed: ${error.message}`);
+          break;
+        }
+        case 'VoteCast': {
+          const a = decoded.args as any;
+          const { error } = await this.opts.supabase.from('dao_votes').upsert({
+            proposal_id: a.proposalId.toString(),
+            voter: a.voter,
+            support: Number(a.support),
+            weight: a.weight.toString(),
+            reason: a.reason ?? null,
+            tx_hash: log.transactionHash,
+            block_number: Number(log.blockNumber),
+          }, { onConflict: 'proposal_id,voter' });
+          if (error) throw new Error(`[dao-indexer] upsert dao_votes failed: ${error.message}`);
+          break;
+        }
+        case 'ProposalQueued': {
+          const a = decoded.args as any;
+          const { error } = await this.opts.supabase.from('dao_proposals')
+            .update({ eta: Number(a.etaSeconds), state_cache: 5 })
+            .eq('id', a.proposalId.toString());
+          if (error) throw new Error(`[dao-indexer] update dao_proposals (queued) failed: ${error.message}`);
+          break;
+        }
+        case 'ProposalExecuted': {
+          const a = decoded.args as any;
+          const { error } = await this.opts.supabase.from('dao_proposals')
+            .update({ state_cache: 7 })
+            .eq('id', a.proposalId.toString());
+          if (error) throw new Error(`[dao-indexer] update dao_proposals (executed) failed: ${error.message}`);
+          break;
+        }
+        case 'ProposalCanceled': {
+          const a = decoded.args as any;
+          const { error } = await this.opts.supabase.from('dao_proposals')
+            .update({ state_cache: 2 })
+            .eq('id', a.proposalId.toString());
+          if (error) throw new Error(`[dao-indexer] update dao_proposals (canceled) failed: ${error.message}`);
+          break;
+        }
+      }
+    }
   }
 }
