@@ -14,6 +14,8 @@ export function VotePanel({ proposalId }: { proposalId: bigint }) {
   const { address } = useAccount();
   const state = useProposalState(proposalId);
   const voted = useHasVoted(proposalId, address);
+  const { refetch: refetchState } = state;
+  const { refetch: refetchVoted } = voted;
   const { writeContractAsync, isPending } = useWriteContract();
   const queryClient = useQueryClient();
   const [pendingHash, setPendingHash] = useState<`0x${string}` | undefined>();
@@ -22,12 +24,12 @@ export function VotePanel({ proposalId }: { proposalId: bigint }) {
   useEffect(() => {
     if (receipt.isSuccess && pendingHash) {
       toast.success('Vote confirmed');
-      state.refetch();
-      voted.refetch();
+      refetchState();
+      refetchVoted();
       queryClient.invalidateQueries({ queryKey: ['dao', 'proposal', proposalId.toString(), 'votes'] });
       setPendingHash(undefined);
     }
-  }, [receipt.isSuccess, pendingHash, proposalId, queryClient, state, voted]);
+  }, [receipt.isSuccess, pendingHash, proposalId, queryClient, refetchState, refetchVoted]);
 
   const castVote = async (support: 0 | 1 | 2) => {
     try {
