@@ -27,6 +27,15 @@ export const EnvSchema = Type.Object({
 
   // Lit Protocol
   LIT_NETWORK: Type.String({ default: 'datil-dev' }),
+
+  // DAO
+  DAO_GOVERNOR_ADDRESS: Type.Optional(Type.String()),
+  DAO_TOKEN_ADDRESS: Type.Optional(Type.String()),
+  DAO_COUNCIL_ADDRESS: Type.Optional(Type.String()),
+  DAO_TIMELOCK_ADDRESS: Type.Optional(Type.String()),
+  DAO_INDEX_INTERVAL_MS: Type.Number({ default: 5000 }),
+  DAO_INDEX_BATCH_SIZE: Type.Number({ default: 500 }),
+  DAO_REORG_DEPTH: Type.Number({ default: 12 }),
 });
 
 export type Env = Static<typeof EnvSchema>;

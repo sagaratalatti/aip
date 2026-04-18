@@ -18,6 +18,13 @@ const config: Env = {
   PINATA_SECRET_KEY: process.env.PINATA_SECRET_KEY,
   PINATA_GATEWAY_URL: process.env.PINATA_GATEWAY_URL,
   LIT_NETWORK: process.env.LIT_NETWORK || 'datil-dev',
+  DAO_GOVERNOR_ADDRESS: process.env.DAO_GOVERNOR_ADDRESS,
+  DAO_TOKEN_ADDRESS: process.env.DAO_TOKEN_ADDRESS,
+  DAO_COUNCIL_ADDRESS: process.env.DAO_COUNCIL_ADDRESS,
+  DAO_TIMELOCK_ADDRESS: process.env.DAO_TIMELOCK_ADDRESS,
+  DAO_INDEX_INTERVAL_MS: Number(process.env.DAO_INDEX_INTERVAL_MS) || 5000,
+  DAO_INDEX_BATCH_SIZE: Number(process.env.DAO_INDEX_BATCH_SIZE) || 500,
+  DAO_REORG_DEPTH: Number(process.env.DAO_REORG_DEPTH) || 12,
 };
 
 async function main() {
