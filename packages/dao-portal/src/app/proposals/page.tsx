@@ -14,7 +14,7 @@ import { truncateAddress } from '@/lib/utils';
 import { fadeInUp, staggerContainer } from '@/lib/animations';
 import { daoFetch } from '@/lib/api';
 
-type Proposal = { id: string; description: string; proposer: string; stateCache?: number; template: string; blockNumber: number };
+type Proposal = { id: string; description: string; proposer: string; stateCache: number | null; template: string; blockNumber: number };
 
 export default function ProposalsPage() {
   const [tab, setTab] = useState<string>('all');
@@ -35,10 +35,10 @@ export default function ProposalsPage() {
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList>
             <TabsTrigger value="all">All</TabsTrigger>
-            <TabsTrigger value="1">Active</TabsTrigger>
-            <TabsTrigger value="5">Queued</TabsTrigger>
-            <TabsTrigger value="7">Executed</TabsTrigger>
-            <TabsTrigger value="3">Defeated</TabsTrigger>
+            <TabsTrigger value="open">Open</TabsTrigger>
+            <TabsTrigger value="queued">Queued</TabsTrigger>
+            <TabsTrigger value="executed">Executed</TabsTrigger>
+            <TabsTrigger value="defeated">Defeated</TabsTrigger>
           </TabsList>
         </Tabs>
         <motion.div variants={staggerContainer} initial="hidden" animate="visible" className="mt-6 space-y-3">

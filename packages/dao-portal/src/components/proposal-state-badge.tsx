@@ -15,7 +15,7 @@ const STATE_LABELS: Record<number, { label: string; variant: 'default' | 'second
   7: { label: 'Executed', variant: 'default' },
 };
 
-export function ProposalStateBadge({ state }: { state?: number }) {
+export function ProposalStateBadge({ state }: { state?: number | null }) {
   const entry = state != null ? STATE_LABELS[state] : { label: 'Unknown', variant: 'outline' as const };
   const animate = state === 1 ? 'active' : 'idle';
   return (
