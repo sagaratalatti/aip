@@ -1,8 +1,15 @@
 import type { FastifyInstance } from 'fastify';
+import { Type } from '@sinclair/typebox';
 import { getSupabase } from '../../../config/database.js';
 
+const StatsResponse = Type.Object({
+  totalProposals: Type.Number(),
+  openProposals: Type.Number(),
+  councilSize: Type.Number(),
+});
+
 export async function statsRoutes(app: FastifyInstance) {
-  app.get('/stats', { schema: { tags: ['dao'] } }, async () => {
+  app.get('/stats', { schema: { tags: ['dao'], response: { 200: StatsResponse } } }, async () => {
     const supabase = getSupabase(app.config.SUPABASE_URL, app.config.SUPABASE_SERVICE_KEY);
     // "open" = state_cache not yet written to a terminal state (Canceled=2, Defeated=3, Executed=7).
     // Indexer only writes state_cache on Queued/Executed/Canceled, so NULL covers Pending/Active/Succeeded/Expired too.

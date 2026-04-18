@@ -1,11 +1,23 @@
 import type { FastifyInstance } from 'fastify';
+import { Type } from '@sinclair/typebox';
 import { createPublicClient, http } from 'viem';
 import { getSupabase } from '../../../config/database.js';
+
+const HealthStream = Type.Object({
+  stream: Type.String(),
+  last_block: Type.Number(),
+});
+const HealthResponse = Type.Object({
+  chainHeadBlock: Type.Number(),
+  lastIndexedBlock: Type.Number(),
+  lagBlocks: Type.Number(),
+  streams: Type.Array(HealthStream),
+});
 
 export async function healthRoutes(app: FastifyInstance) {
   const client = createPublicClient({ transport: http(app.config.RPC_URL) });
 
-  app.get('/health', { schema: { tags: ['dao'] } }, async () => {
+  app.get('/health', { schema: { tags: ['dao'], response: { 200: HealthResponse } } }, async () => {
     const head = await client.getBlockNumber();
     const supabase = getSupabase(app.config.SUPABASE_URL, app.config.SUPABASE_SERVICE_KEY);
     const { data, error } = await supabase.from('dao_indexer_state').select('stream, last_block');
@@ -22,7 +34,7 @@ export async function healthRoutes(app: FastifyInstance) {
       chainHeadBlock: Number(head),
       lastIndexedBlock,
       lagBlocks: Number(head) - lastIndexedBlock,
-      streams: rows,
+      streams: rows.map((r: any) => ({ stream: r.stream, last_block: r.last_block })),
     };
   });
 }
