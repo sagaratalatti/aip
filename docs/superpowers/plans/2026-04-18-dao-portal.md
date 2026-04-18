@@ -3288,7 +3288,7 @@ export default function DisputeDetail() {
                   <Button disabled={isPending} variant="outline" onClick={resolve}>Resolve</Button>
                 </div>
               )}
-              {data.resolved_at && (
+              {data.resolved_at && data.outcome === 2 && address && address.toLowerCase() === data.opener.toLowerCase() && (
                 <Button disabled={isPending} variant="outline" onClick={appeal} className="mt-4">Appeal to Governor</Button>
               )}
             </>

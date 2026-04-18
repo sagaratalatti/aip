@@ -1,8 +1,9 @@
 'use client';
+import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { useAccount, useWriteContract } from 'wagmi';
+import { useAccount, useWriteContract, useWaitForTransactionReceipt } from 'wagmi';
 import { motion } from 'framer-motion';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { DisputeCouncilABI } from '@aip/shared';
 import { Nav } from '@/components/nav';
@@ -29,10 +30,37 @@ export default function DisputeDetail() {
   const { address } = useAccount();
   const member = useIsCouncilMember(address);
   const { writeContractAsync, isPending } = useWriteContract();
-  const { data } = useQuery({
+  const queryClient = useQueryClient();
+  const [pendingHash, setPendingHash] = useState<`0x${string}` | undefined>();
+  const receipt = useWaitForTransactionReceipt({ hash: pendingHash });
+
+  const validId = /^\d+$/.test(id ?? '');
+
+  const { data, isLoading, error } = useQuery({
     queryKey: ['dao', 'dispute', id],
     queryFn: () => daoFetch<DisputeDetail>(`/disputes/${id}`),
+    enabled: validId,
   });
+
+  useEffect(() => {
+    if (receipt.isSuccess && pendingHash) {
+      toast.success('Transaction confirmed');
+      queryClient.invalidateQueries({ queryKey: ['dao', 'dispute', id] });
+      member.refetch();
+      setPendingHash(undefined);
+    }
+  }, [receipt.isSuccess, pendingHash, id, queryClient, member]);
+
+  if (!validId) {
+    return (
+      <>
+        <Nav />
+        <main className="mx-auto max-w-3xl px-6 py-8">
+          <p className="text-destructive">Invalid dispute ID.</p>
+        </main>
+      </>
+    );
+  }
 
   const vote = async (support: boolean) => {
     try {
@@ -40,7 +68,8 @@ export default function DisputeDetail() {
         abi: DisputeCouncilABI, address: COUNCIL, functionName: 'vote',
         args: [BigInt(id), support],
       });
-      toast.success(`Vote cast: ${hash.slice(0, 10)}…`);
+      setPendingHash(hash);
+      toast.success(`Vote submitted: ${hash.slice(0, 10)}…`);
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Vote failed'); }
   };
 
@@ -50,7 +79,8 @@ export default function DisputeDetail() {
         abi: DisputeCouncilABI, address: COUNCIL, functionName: 'resolveDispute',
         args: [BigInt(id)],
       });
-      toast.success(`Resolved: ${hash.slice(0, 10)}…`);
+      setPendingHash(hash);
+      toast.success(`Resolve submitted: ${hash.slice(0, 10)}…`);
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Resolve failed'); }
   };
 
@@ -60,7 +90,8 @@ export default function DisputeDetail() {
         abi: DisputeCouncilABI, address: COUNCIL, functionName: 'appealToGovernor',
         args: [BigInt(id)],
       });
-      toast.success(`Appeal filed: ${hash.slice(0, 10)}…`);
+      setPendingHash(hash);
+      toast.success(`Appeal submitted: ${hash.slice(0, 10)}…`);
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Appeal failed'); }
   };
 
@@ -69,6 +100,8 @@ export default function DisputeDetail() {
       <Nav />
       <main className="mx-auto max-w-3xl px-6 py-8 space-y-6">
         <motion.div variants={fadeInUp} initial="hidden" animate="visible">
+          {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
+          {error && <p className="text-sm text-destructive">Failed to load dispute.</p>}
           {data && (
             <>
               <h1 className="text-3xl font-bold mb-2">Dispute #{data.id}</h1>
@@ -94,14 +127,14 @@ export default function DisputeDetail() {
                   ))}
                 </CardContent>
               </Card>
-              {member.data && !data.resolved_at && (
+              {member.isSuccess && member.data && !data.resolved_at && (
                 <div className="flex gap-2 mt-4">
                   <Button disabled={isPending} onClick={() => vote(true)}>Vote for</Button>
                   <Button disabled={isPending} variant="destructive" onClick={() => vote(false)}>Vote against</Button>
                   <Button disabled={isPending} variant="outline" onClick={resolve}>Resolve</Button>
                 </div>
               )}
-              {data.resolved_at && (
+              {data.resolved_at && data.outcome === 2 && address && address.toLowerCase() === data.opener.toLowerCase() && (
                 <Button disabled={isPending} variant="outline" onClick={appeal} className="mt-4">Appeal to Governor</Button>
               )}
             </>
