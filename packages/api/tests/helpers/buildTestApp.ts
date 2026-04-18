@@ -10,7 +10,7 @@ import type { Env } from '../../src/config/env.js';
  * Tests that hit Supabase should mock `getSupabase` via `vi.mock` at the top
  * of their test file — we wire real URLs/keys here but never hit them.
  */
-export async function buildTestApp() {
+export async function buildTestApp(overrides: Partial<Env> = {}) {
   const config: Env = {
     API_PORT: 3001,
     API_HOST: '127.0.0.1',
@@ -34,6 +34,7 @@ export async function buildTestApp() {
     DAO_INDEX_INTERVAL_MS: 5000,
     DAO_INDEX_BATCH_SIZE: 500,
     DAO_REORG_DEPTH: 12,
+    ...overrides,
   };
   return buildApp(config);
 }

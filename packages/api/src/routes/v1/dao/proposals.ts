@@ -21,6 +21,17 @@ const Proposal = Type.Object({
 
 const ListResponse = Type.Object({ rows: Type.Array(Proposal), total: Type.Number() });
 
+const Vote = Type.Object({
+  proposalId: Type.String(),
+  voter: Type.String(),
+  support: Type.Number(),
+  weight: Type.String(),
+  reason: Type.Union([Type.String(), Type.Null()]),
+  txHash: Type.String(),
+  blockNumber: Type.Number(),
+});
+const VoteListResponse = Type.Object({ rows: Type.Array(Vote), total: Type.Number() });
+
 export async function proposalsRoutes(app: FastifyInstance) {
   app.get<{
     Querystring: { page?: number; pageSize?: number; state?: string; proposer?: string };
@@ -51,20 +62,21 @@ export async function proposalsRoutes(app: FastifyInstance) {
         .range(from, to);
       if (request.query.state !== undefined) q = q.eq('state_cache', Number(request.query.state));
       if (request.query.proposer) q = q.eq('proposer', request.query.proposer);
-      const { data, count } = await q;
+      const { data, count, error } = await q;
+      if (error) throw new Error(`[dao-routes] select dao_proposals failed: ${error.message}`);
       return {
         rows: (data ?? []).map((r: any) => ({
           id: String(r.id),
           proposer: r.proposer,
           description: r.description,
-          targets: r.targets,
+          targets: r.targets ?? [],
           valuesWei: (r.values_wei ?? []).map(String),
-          calldatas: r.calldatas,
+          calldatas: r.calldatas ?? [],
           voteStart: r.vote_start,
           voteEnd: r.vote_end,
           eta: r.eta ?? undefined,
           stateCache: r.state_cache ?? undefined,
-          template: r.template ?? 'generic',
+          template: r.template,
           templateData: r.template_data ?? undefined,
           txHash: r.tx_hash,
           blockNumber: r.block_number,
@@ -85,24 +97,25 @@ export async function proposalsRoutes(app: FastifyInstance) {
     },
     async (request, reply) => {
       const supabase = getSupabase(app.config.SUPABASE_URL, app.config.SUPABASE_SERVICE_KEY);
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('dao_proposals')
         .select('*')
         .eq('id', request.params.id)
-        .single();
+        .maybeSingle();
+      if (error) throw new Error(`[dao-routes] select dao_proposals (detail) failed: ${error.message}`);
       if (!data) return reply.code(404).send({ error: { code: 'not_found', message: 'proposal not found' } });
       return {
         id: String(data.id),
         proposer: data.proposer,
         description: data.description,
-        targets: data.targets,
+        targets: data.targets ?? [],
         valuesWei: (data.values_wei ?? []).map(String),
-        calldatas: data.calldatas,
+        calldatas: data.calldatas ?? [],
         voteStart: data.vote_start,
         voteEnd: data.vote_end,
         eta: data.eta ?? undefined,
         stateCache: data.state_cache ?? undefined,
-        template: data.template ?? 'generic',
+        template: data.template,
         templateData: data.template_data ?? undefined,
         txHash: data.tx_hash,
         blockNumber: data.block_number,
@@ -120,6 +133,7 @@ export async function proposalsRoutes(app: FastifyInstance) {
           page: Type.Optional(Type.Number({ minimum: 1, default: 1 })),
           pageSize: Type.Optional(Type.Number({ minimum: 1, maximum: 100, default: 50 })),
         }),
+        response: { 200: VoteListResponse },
       },
     },
     async (request) => {
@@ -128,19 +142,20 @@ export async function proposalsRoutes(app: FastifyInstance) {
       const from = (page - 1) * pageSize;
       const to = from + pageSize - 1;
       const supabase = getSupabase(app.config.SUPABASE_URL, app.config.SUPABASE_SERVICE_KEY);
-      const { data, count } = await supabase
+      const { data, count, error } = await supabase
         .from('dao_votes')
         .select('*', { count: 'exact' })
         .eq('proposal_id', request.params.id)
         .order('block_number', { ascending: false })
         .range(from, to);
+      if (error) throw new Error(`[dao-routes] select dao_votes failed: ${error.message}`);
       return {
         rows: (data ?? []).map((r: any) => ({
           proposalId: String(r.proposal_id),
           voter: r.voter,
           support: r.support,
-          weight: r.weight.toString(),
-          reason: r.reason,
+          weight: String(r.weight ?? '0'),
+          reason: r.reason ?? null,
           txHash: r.tx_hash,
           blockNumber: r.block_number,
         })),

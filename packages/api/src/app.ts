@@ -98,6 +98,7 @@ export async function buildApp(config: Env) {
         { name: 'auth', description: 'SIWA authentication' },
         { name: 'graph', description: 'Agent graph queries' },
         { name: 'kyc', description: 'KYC verification and staking' },
+        { name: 'dao', description: 'DAO governance (proposals, disputes, council, treasury, delegates)' },
       ],
     },
   });
