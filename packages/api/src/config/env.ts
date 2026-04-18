@@ -36,6 +36,12 @@ export const EnvSchema = Type.Object({
   DAO_INDEX_INTERVAL_MS: Type.Number({ default: 5000 }),
   DAO_INDEX_BATCH_SIZE: Type.Number({ default: 500 }),
   DAO_REORG_DEPTH: Type.Number({ default: 12 }),
+
+  // Protocol contracts (consumed by DaoIndexer.knownAddresses for template detection)
+  FEE_COLLECTOR_ADDRESS: Type.Optional(Type.String()),
+  AGENT_RANK_ADDRESS: Type.Optional(Type.String()),
+  AGENT_LIFECYCLE_ADDRESS: Type.Optional(Type.String()),
+  AGENT_REGISTRY_ADDRESS: Type.Optional(Type.String()),
 });
 
 export type Env = Static<typeof EnvSchema>;
