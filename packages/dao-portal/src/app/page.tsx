@@ -7,13 +7,20 @@ import { Nav } from '@/components/nav';
 import { IndexerHealth } from '@/components/indexer-health';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { fadeInUp, staggerContainer } from '@/lib/animations';
 import { daoFetch } from '@/lib/api';
 
 type Stats = { totalProposals: number; openProposals: number; councilSize: number };
 
 export default function Home() {
-  const { data } = useQuery({ queryKey: ['dao', 'stats'], queryFn: () => daoFetch<Stats>('/stats') });
+  const { data, isLoading, isError } = useQuery({ queryKey: ['dao', 'stats'], queryFn: () => daoFetch<Stats>('/stats') });
+  const stats: Array<{ label: string; key: keyof Stats }> = [
+    { label: 'Open proposals', key: 'openProposals' },
+    { label: 'Total proposals', key: 'totalProposals' },
+    { label: 'Council members', key: 'councilSize' },
+  ];
   return (
     <>
       <Nav />
@@ -30,15 +37,24 @@ export default function Home() {
         </motion.section>
 
         <motion.div variants={staggerContainer} initial="hidden" animate="visible" className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-4">
-          {[
-            { label: 'Open proposals', value: data?.openProposals ?? 0 },
-            { label: 'Total proposals', value: data?.totalProposals ?? 0 },
-            { label: 'Council members', value: data?.councilSize ?? 0 },
-          ].map((s) => (
+          {stats.map((s) => (
             <motion.div key={s.label} variants={fadeInUp}>
               <Card>
                 <CardHeader><CardTitle className="text-sm text-muted-foreground">{s.label}</CardTitle></CardHeader>
-                <CardContent><div className="text-3xl font-semibold">{s.value}</div></CardContent>
+                <CardContent>
+                  {isLoading ? (
+                    <Skeleton className="h-20 w-full" />
+                  ) : isError ? (
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <span className="text-3xl font-semibold text-muted-foreground cursor-help">—</span>
+                      </TooltipTrigger>
+                      <TooltipContent>couldn&apos;t load stats</TooltipContent>
+                    </Tooltip>
+                  ) : (
+                    <div className="text-3xl font-semibold">{data?.[s.key] ?? 0}</div>
+                  )}
+                </CardContent>
               </Card>
             </motion.div>
           ))}
