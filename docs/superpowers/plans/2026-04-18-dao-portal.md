@@ -3029,7 +3029,7 @@ import { fadeInUp, staggerContainer } from '@/lib/animations';
 import { truncateAddress } from '@/lib/utils';
 import { daoFetch } from '@/lib/api';
 
-const TYPE_LABEL = ['ReputationFraud', 'Impersonation', 'Malicious', 'Misconduct', 'Other'];
+const TYPE_LABEL = ['AgentSuspension', 'MachineBan'];
 type Dispute = { id: number; subject: string; dispute_type: number; opener: string; resolved_at?: string; is_emergency: boolean };
 
 export default function DisputesPage() {
@@ -3092,7 +3092,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { AgentPicker } from '@/components/agent-picker';
 
 const COUNCIL = process.env.NEXT_PUBLIC_DAO_COUNCIL_ADDRESS as `0x${string}`;
-const TYPES = ['ReputationFraud', 'Impersonation', 'Malicious', 'Misconduct', 'Other'];
+const TYPES = ['AgentSuspension', 'MachineBan'];
 
 export default function NewDispute() {
   const router = useRouter();
@@ -3106,7 +3106,7 @@ export default function NewDispute() {
     try {
       const hash = await writeContractAsync({
         abi: DisputeCouncilABI, address: COUNCIL, functionName: 'openDispute',
-        args: [`0x${subject}` as `0x${string}`, type],
+        args: [subject as `0x${string}`, type],
       });
       toast.success(`Dispute opened: ${hash.slice(0, 10)}…`);
       router.push('/disputes');
@@ -3202,7 +3202,7 @@ import { fadeInUp } from '@/lib/animations';
 import { daoFetch } from '@/lib/api';
 
 const COUNCIL = process.env.NEXT_PUBLIC_DAO_COUNCIL_ADDRESS as `0x${string}`;
-const TYPES = ['ReputationFraud', 'Impersonation', 'Malicious', 'Misconduct', 'Other'];
+const TYPES = ['AgentSuspension', 'MachineBan'];
 
 type DisputeDetail = {
   id: number; subject: string; dispute_type: number; opener: string;

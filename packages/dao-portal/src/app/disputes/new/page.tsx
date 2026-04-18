@@ -12,7 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { AgentPicker } from '@/components/agent-picker';
 
 const COUNCIL = process.env.NEXT_PUBLIC_DAO_COUNCIL_ADDRESS as `0x${string}`;
-const TYPES = ['ReputationFraud', 'Impersonation', 'Malicious', 'Misconduct', 'Other'];
+const TYPES = ['AgentSuspension', 'MachineBan'];
 
 export default function NewDispute() {
   const router = useRouter();
@@ -23,10 +23,11 @@ export default function NewDispute() {
 
   const submit = async () => {
     if (!subject) return toast.error('Pick subject agent');
+    if (!/^0x[a-fA-F0-9]{64}$/.test(subject)) return toast.error('Invalid subject fingerprint');
     try {
       const hash = await writeContractAsync({
         abi: DisputeCouncilABI, address: COUNCIL, functionName: 'openDispute',
-        args: [`0x${subject}` as `0x${string}`, type],
+        args: [subject as `0x${string}`, type],
       });
       toast.success(`Dispute opened: ${hash.slice(0, 10)}…`);
       router.push('/disputes');

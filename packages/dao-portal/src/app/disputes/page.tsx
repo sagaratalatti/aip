@@ -11,7 +11,7 @@ import { fadeInUp, staggerContainer } from '@/lib/animations';
 import { truncateAddress } from '@/lib/utils';
 import { daoFetch } from '@/lib/api';
 
-const TYPE_LABEL = ['ReputationFraud', 'Impersonation', 'Malicious', 'Misconduct', 'Other'];
+const TYPE_LABEL = ['AgentSuspension', 'MachineBan'];
 type Dispute = { id: number; subject: string; dispute_type: number; opener: string; resolved_at?: string; is_emergency: boolean };
 
 export default function DisputesPage() {
@@ -38,7 +38,7 @@ export default function DisputesPage() {
                 <Card className="hover:border-primary">
                   <CardContent className="py-4 flex items-center justify-between">
                     <div>
-                      <div className="font-medium">Dispute #{d.id} · <Badge variant="outline">{TYPE_LABEL[d.dispute_type]}</Badge></div>
+                      <div className="font-medium">Dispute #{d.id} · <Badge variant="outline">{TYPE_LABEL[d.dispute_type] ?? 'Unknown'}</Badge></div>
                       <div className="text-sm text-muted-foreground mt-1">
                         Subject <code>{d.subject.slice(0, 12)}…</code> · opened by {truncateAddress(d.opener)}
                         {d.is_emergency && <Badge className="ml-2" variant="destructive">Emergency</Badge>}
