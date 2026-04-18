@@ -1,5 +1,4 @@
 // packages/dao-portal/src/lib/chains.ts
-import { defineChain } from 'viem';
 import { base, baseSepolia, anvil } from 'viem/chains';
 
 const id = Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? 31337);
