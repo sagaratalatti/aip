@@ -6,8 +6,12 @@ import { reputationRoute } from './reputation.js';
 import { activityRoute } from './activity.js';
 import { signRoutes } from './sign.js';
 import { kycRoutes } from './kyc.js';
+import { statsRoute } from './stats.js';
+import { listAllRoute } from './listAll.js';
 
 export async function agentRoutes(app: FastifyInstance) {
+  await statsRoute(app);
+  await listAllRoute(app);
   await listAgentsByOwnerRoute(app);
   await createAgentRoute(app);
   await getAgentRoute(app);

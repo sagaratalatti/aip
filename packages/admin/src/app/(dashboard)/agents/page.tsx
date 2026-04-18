@@ -63,10 +63,12 @@ export default function AgentsPage() {
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead>Name</TableHead>
               <TableHead>DID</TableHead>
               <TableHead>Owner</TableHead>
               <TableHead>KYC</TableHead>
               <TableHead>Reputation</TableHead>
+              <TableHead>Rank</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Registered</TableHead>
             </TableRow>
@@ -75,7 +77,7 @@ export default function AgentsPage() {
             {isLoading &&
               Array.from({ length: 5 }).map((_, i) => (
                 <TableRow key={i}>
-                  <TableCell colSpan={6}>
+                  <TableCell colSpan={8}>
                     <Skeleton className="h-6 w-full" />
                   </TableCell>
                 </TableRow>
@@ -83,17 +85,19 @@ export default function AgentsPage() {
             {!isLoading &&
               (data?.rows ?? []).map((a) => (
                 <TableRow key={a.did}>
+                  <TableCell className="font-medium">{a.name ?? '—'}</TableCell>
                   <TableCell>
                     <Link
                       href={`/agents/${encodeURIComponent(a.did)}`}
                       className="underline"
                     >
-                      {a.did}
+                      {a.did.length > 28 ? `${a.did.slice(0, 14)}…${a.did.slice(-6)}` : a.did}
                     </Link>
                   </TableCell>
                   <TableCell className="font-mono text-xs">{a.owner}</TableCell>
                   <TableCell>{a.kycScore}</TableCell>
                   <TableCell>{a.reputation}</TableCell>
+                  <TableCell className="font-semibold">{a.rank}</TableCell>
                   <TableCell>
                     <Badge variant={a.status === 'active' ? 'default' : 'secondary'}>
                       {a.status}
@@ -104,7 +108,7 @@ export default function AgentsPage() {
               ))}
             {!isLoading && (data?.rows ?? []).length === 0 && (
               <TableRow>
-                <TableCell colSpan={6} className="text-center text-muted-foreground">
+                <TableCell colSpan={8} className="text-center text-muted-foreground">
                   No agents found
                 </TableCell>
               </TableRow>

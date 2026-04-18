@@ -5,6 +5,8 @@ export type Agent = {
   owner: string;
   kycScore: number;
   reputation: number;
+  rank: number;
+  name?: string;
   status: string;
   registeredAt: string;
 };
@@ -17,9 +19,10 @@ export async function listAgents(opts: { page: number; pageSize: number; query?:
     pageSize: String(opts.pageSize),
   });
   if (opts.query) params.set('q', opts.query);
-  return chainFetch<ListAgentsResult>(`/v1/agents?${params.toString()}`);
+  return chainFetch<ListAgentsResult>(`/v1/agents/list?${params.toString()}`);
 }
 
 export async function getAgentByDid(did: string): Promise<Agent | null> {
-  return chainFetchMaybe<Agent>(`/v1/agents/${encodeURIComponent(did)}`);
+  const fingerprint = did.startsWith('did:aip:') ? did.slice(8) : did;
+  return chainFetchMaybe<Agent>(`/v1/agents/summary/${encodeURIComponent(fingerprint)}`);
 }

@@ -21,7 +21,9 @@ export function StatCard({
         {loading ? (
           <Skeleton className="h-8 w-24" />
         ) : (
-          <div className="text-3xl font-semibold">{value}</div>
+          <div className="text-3xl font-semibold">
+            {value ?? <span className="text-muted-foreground">—</span>}
+          </div>
         )}
         {description && <CardDescription className="mt-1">{description}</CardDescription>}
       </CardContent>

@@ -43,7 +43,7 @@ function InviteForm() {
         return;
       }
 
-      router.push('/setup-2fa');
+      router.push(typeof json.next === 'string' ? json.next : '/setup-2fa');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Network error. Please try again.');
     } finally {

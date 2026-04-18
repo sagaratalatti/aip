@@ -7,12 +7,12 @@ import type { ProtocolStats } from '@/lib/chain/stats';
 
 async function fetchStats(): Promise<ProtocolStats> {
   const res = await fetch('/api/admin/stats');
-  if (!res.ok) throw new Error('failed');
+  if (!res.ok) throw new Error(`stats ${res.status}`);
   return res.json();
 }
 
 export default function OverviewPage() {
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: ['stats'],
     queryFn: fetchStats,
   });
@@ -21,7 +21,10 @@ export default function OverviewPage() {
     <div className="space-y-6">
       <h1 className="text-2xl font-semibold">Protocol Overview</h1>
       {isError && (
-        <p className="text-sm text-destructive">Stats are temporarily unavailable.</p>
+        <p className="text-sm text-destructive" role="alert">
+          Stats are temporarily unavailable.
+          {error instanceof Error && error.message ? ` (${error.message})` : ''}
+        </p>
       )}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard title="Total Agents" value={data?.totalAgents} loading={isLoading} />

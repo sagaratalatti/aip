@@ -85,7 +85,8 @@ api_get() {
 
 api_post() {
   local path="$1"
-  local data="${2:-{}}"
+  local data="${2-}"
+  [ -z "$data" ] && data='{}'
 
   local response
   response=$(curl -s -w "\n%{http_code}" \

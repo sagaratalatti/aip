@@ -7,6 +7,7 @@ import {AgentActivity} from "../src/core/AgentActivity.sol";
 import {AgentLifecycle} from "../src/core/AgentLifecycle.sol";
 import {AgentReputation} from "../src/core/AgentReputation.sol";
 import {AgentRegistry} from "../src/core/AgentRegistry.sol";
+import {AgentRank} from "../src/core/AgentRank.sol";
 import {Constants} from "../src/utils/Constants.sol";
 
 /// @title Deploy
@@ -71,6 +72,18 @@ contract Deploy is Script {
         agentReputation.grantRole(Constants.ORACLE_ROLE, deployer);
         console.log("Granted ORACLE_ROLE to deployer on AgentReputation");
 
+        // 11b. Grant REGISTRAR_ROLE to deployer on AgentRegistry (for testing)
+        agentRegistry.grantRole(Constants.REGISTRAR_ROLE, deployer);
+        console.log("Granted REGISTRAR_ROLE to deployer on AgentRegistry");
+
+        // 12. Deploy AgentRank
+        AgentRank agentRank = new AgentRank(address(agentIdentity), address(agentRegistry));
+        console.log("AgentRank deployed at:", address(agentRank));
+
+        // 13. Grant ORACLE_ROLE to deployer on AgentRank (for testing)
+        agentRank.grantRole(Constants.ORACLE_ROLE, deployer);
+        console.log("Granted ORACLE_ROLE to deployer on AgentRank");
+
         vm.stopBroadcast();
 
         console.log("");
@@ -80,5 +93,6 @@ contract Deploy is Script {
         console.log("AgentLifecycle:  ", address(agentLifecycle));
         console.log("AgentReputation: ", address(agentReputation));
         console.log("AgentRegistry:   ", address(agentRegistry));
+        console.log("AgentRank:       ", address(agentRank));
     }
 }

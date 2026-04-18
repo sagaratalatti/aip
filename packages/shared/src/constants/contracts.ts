@@ -8,6 +8,7 @@ export interface ContractAddresses {
   agentActivity: `0x${string}`;
   erc6551Registry: `0x${string}`;
   erc6551Implementation: `0x${string}`;
+  agentKYC?: `0x${string}`;
 }
 
 export const CONTRACT_ADDRESSES: Record<ChainKey, ContractAddresses> = {

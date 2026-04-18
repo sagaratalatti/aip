@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
 import { z } from 'zod';
 
-import { createServiceClient } from '@/lib/supabase/server';
+import { createServerClient, createServiceClient } from '@/lib/supabase/server';
 import { writeAuditLog } from '@/lib/auth/audit';
 
 export const runtime = 'nodejs';
@@ -185,6 +186,22 @@ export async function POST(req: Request) {
     userAgent,
   });
 
-  // ── 10. Respond ───────────────────────────────────────────────────────────────
+  // ── 10. Auto-sign-in so the redirect to /setup-2fa carries a session ─────────
+  // Without this, the SSR auth cookies aren't set and /setup-2fa's first
+  // verify-2fa-setup call 401s with "No active session".
+  try {
+    const cookieStore = cookies();
+    const auth = createServerClient({
+      getAll: () => cookieStore.getAll(),
+      set: (name, value, options) => cookieStore.set({ name, value, ...options }),
+    });
+    const { error: signInError } = await auth.auth.signInWithPassword({ email, password });
+    if (signInError) {
+      return NextResponse.json({ ok: true, next: '/login' });
+    }
+  } catch {
+    return NextResponse.json({ ok: true, next: '/login' });
+  }
+
   return NextResponse.json({ ok: true, next: '/setup-2fa' });
 }

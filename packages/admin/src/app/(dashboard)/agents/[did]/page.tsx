@@ -10,8 +10,9 @@ import type { Agent } from '@/lib/chain/agents';
 
 export default function AgentDetailPage() {
   const params = useParams<{ did: string }>();
-  // useParams() returns already-decoded values — do not decode again.
-  const did = params.did;
+  // Next 14 App Router leaves dynamic segments URL-encoded in useParams() when
+  // the segment contains reserved chars like ':'. Decode before re-encoding for fetch.
+  const did = decodeURIComponent(params.did);
 
   const { data, isLoading, isError } = useQuery<Agent>({
     queryKey: ['agent', did],
@@ -30,7 +31,14 @@ export default function AgentDetailPage() {
     <Card>
       <CardHeader>
         <CardTitle>
-          {isLoading ? <Skeleton className="h-6 w-64" /> : data?.did}
+          {isLoading ? (
+            <Skeleton className="h-6 w-64" />
+          ) : (
+            <div className="flex items-baseline gap-3">
+              {data?.name && <span className="text-2xl">{data.name}</span>}
+              <span className="font-mono text-sm text-muted-foreground">{data?.did}</span>
+            </div>
+          )}
         </CardTitle>
       </CardHeader>
       <CardContent className="grid grid-cols-2 gap-4 text-sm">
@@ -47,10 +55,14 @@ export default function AgentDetailPage() {
           {isLoading ? '…' : data?.reputation}
         </div>
         <div>
+          <span className="text-muted-foreground">Rank:</span>{' '}
+          <span className="font-semibold">{isLoading ? '…' : data?.rank}</span>
+        </div>
+        <div>
           <span className="text-muted-foreground">Status:</span>{' '}
           {isLoading ? '…' : data && <Badge>{data.status}</Badge>}
         </div>
-        <div className="col-span-2">
+        <div>
           <span className="text-muted-foreground">Registered:</span>{' '}
           {isLoading ? '…' : data && new Date(data.registeredAt).toLocaleString()}
         </div>
