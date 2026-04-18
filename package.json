@@ -11,7 +11,8 @@
     "typecheck": "turbo run typecheck",
     "format": "prettier --write \"packages/*/src/**/*.{ts,tsx}\"",
     "format:check": "prettier --check \"packages/*/src/**/*.{ts,tsx}\"",
-    "clean": "turbo run clean && rm -rf node_modules"
+    "clean": "turbo run clean && rm -rf node_modules",
+    "dao:exercise": "bash scripts/dao-exercise.sh"
   },
   "devDependencies": {
     "turbo": "^2.3.0",
