@@ -2,8 +2,9 @@
 import { useReadContract } from 'wagmi';
 import { AIPGovernorABI } from '@aip/shared';
 import type { Address } from 'viem';
+import { GOVERNOR_ADDRESS } from '@/lib/env';
 
-const GOV = process.env.NEXT_PUBLIC_DAO_GOVERNOR_ADDRESS as Address;
+const GOV = GOVERNOR_ADDRESS as Address;
 
 export function useProposalState(id: bigint) {
   return useReadContract({ abi: AIPGovernorABI, address: GOV, functionName: 'state', args: [id] });

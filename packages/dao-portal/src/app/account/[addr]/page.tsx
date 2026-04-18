@@ -40,7 +40,7 @@ export default function AccountPage() {
     <>
       <Nav />
       <main className="mx-auto max-w-3xl px-6 py-8 space-y-6">
-        <h1 className="text-3xl font-bold font-mono">{truncateAddress(addr)}</h1>
+        <h1 className="text-3xl font-bold font-mono" title={addr}>{truncateAddress(addr)}</h1>
         {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
         {error && <p className="text-sm text-destructive">Failed to load.</p>}
         {data?.councilMember && (
@@ -52,7 +52,7 @@ export default function AccountPage() {
           </motion.div>
         )}
         <Card>
-          <CardHeader><CardTitle>Proposals ({data?.proposals.length ?? 0})</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Proposals ({data?.proposals?.length ?? 0})</CardTitle></CardHeader>
           <CardContent className="space-y-1 text-sm">
             {(data?.proposals ?? []).map((p) => (
               <Link key={p.id} href={`/proposals/${p.id}`} className="block hover:text-primary truncate">{p.description.split('\n')[0]}</Link>
@@ -60,7 +60,7 @@ export default function AccountPage() {
           </CardContent>
         </Card>
         <Card>
-          <CardHeader><CardTitle>Votes ({data?.votes.length ?? 0})</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Votes ({data?.votes?.length ?? 0})</CardTitle></CardHeader>
           <CardContent className="space-y-1 text-sm">
             {(data?.votes ?? []).map((v) => (
               <div key={v.proposal_id}>

@@ -9,8 +9,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { AgentPicker } from '@/components/agent-picker';
+import { COUNCIL_ADDRESS } from '@/lib/env';
 
-const COUNCIL = process.env.NEXT_PUBLIC_DAO_COUNCIL_ADDRESS as `0x${string}`;
+const COUNCIL = COUNCIL_ADDRESS as `0x${string}`;
 const TYPES = ['AgentSuspension', 'MachineBan'];
 
 export default function NewDispute() {

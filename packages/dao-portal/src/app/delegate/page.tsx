@@ -11,8 +11,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { truncateAddress } from '@/lib/utils';
 import { fadeInUp } from '@/lib/animations';
+import { TOKEN_ADDRESS } from '@/lib/env';
 
-const TOKEN = process.env.NEXT_PUBLIC_DAO_TOKEN_ADDRESS as `0x${string}`;
+const TOKEN = TOKEN_ADDRESS as `0x${string}`;
 
 export default function DelegatePage() {
   const { address } = useAccount();
@@ -71,7 +72,7 @@ export default function DelegatePage() {
             <div className="font-mono mb-4">{!cd || isZero ? 'none' : truncateAddress(cd)}</div>
             <div className="flex gap-2">
               <Button disabled={isPending} onClick={() => delegateTo(address)}>Self-delegate</Button>
-              <Input placeholder="0x… address" value={target} onChange={(e) => setTarget(e.target.value)} />
+              <Input aria-label="Delegate address" placeholder="0x… address" value={target} onChange={(e) => setTarget(e.target.value)} />
               <Button disabled={isPending || !/^0x[a-fA-F0-9]{40}$/.test(target)} onClick={() => delegateTo(target as `0x${string}`)}>Delegate</Button>
             </div>
           </CardContent>

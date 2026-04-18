@@ -7,8 +7,9 @@ import { toast } from 'sonner';
 import { AIPGovernorABI } from '@aip/shared';
 import { Button } from './ui/button';
 import { useProposalState, useHasVoted } from '@/lib/hooks/useProposal';
+import { GOVERNOR_ADDRESS } from '@/lib/env';
 
-const GOV = process.env.NEXT_PUBLIC_DAO_GOVERNOR_ADDRESS as `0x${string}`;
+const GOV = GOVERNOR_ADDRESS as `0x${string}`;
 
 export function VotePanel({ proposalId }: { proposalId: bigint }) {
   const { address } = useAccount();

@@ -14,8 +14,9 @@ import { useIsCouncilMember } from '@/lib/hooks/useDispute';
 import { truncateAddress } from '@/lib/utils';
 import { fadeInUp } from '@/lib/animations';
 import { daoFetch } from '@/lib/api';
+import { COUNCIL_ADDRESS } from '@/lib/env';
 
-const COUNCIL = process.env.NEXT_PUBLIC_DAO_COUNCIL_ADDRESS as `0x${string}`;
+const COUNCIL = COUNCIL_ADDRESS as `0x${string}`;
 const TYPES = ['AgentSuspension', 'MachineBan'];
 
 type DisputeDetail = {

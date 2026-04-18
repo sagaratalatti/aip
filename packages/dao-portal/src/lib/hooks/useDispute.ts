@@ -2,8 +2,9 @@
 import { useReadContract } from 'wagmi';
 import { DisputeCouncilABI } from '@aip/shared';
 import type { Address } from 'viem';
+import { COUNCIL_ADDRESS } from '@/lib/env';
 
-const COUNCIL = process.env.NEXT_PUBLIC_DAO_COUNCIL_ADDRESS as Address;
+const COUNCIL = COUNCIL_ADDRESS as Address;
 
 export function useIsCouncilMember(addr?: Address) {
   return useReadContract({

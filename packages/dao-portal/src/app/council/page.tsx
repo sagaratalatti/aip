@@ -29,8 +29,8 @@ export default function CouncilPage() {
                     <div className="text-muted-foreground text-xs">Agent: <code>{m.agent_fingerprint.slice(0, 12)}…</code></div>
                   </div>
                   {m.removed_at
-                    ? <Badge variant="outline">Removed</Badge>
-                    : <Badge>Active</Badge>}
+                    ? <Badge variant="outline" aria-label="Removed member">Removed</Badge>
+                    : <Badge aria-label="Active member">Active</Badge>}
                 </CardContent>
               </Card>
             </motion.div>

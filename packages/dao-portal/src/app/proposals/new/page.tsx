@@ -9,8 +9,9 @@ import { WizardSteps } from '@/components/wizard-steps';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { templates } from '@/lib/templates';
+import { GOVERNOR_ADDRESS } from '@/lib/env';
 
-const GOV = process.env.NEXT_PUBLIC_DAO_GOVERNOR_ADDRESS as `0x${string}`;
+const GOV = GOVERNOR_ADDRESS as `0x${string}`;
 
 export default function NewProposal() {
   const router = useRouter();
