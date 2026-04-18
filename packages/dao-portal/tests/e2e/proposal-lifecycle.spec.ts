@@ -7,7 +7,7 @@ test('home lists stats and link to proposals', async ({ page }) => {
   await expect(page).toHaveURL(/\/proposals$/);
 });
 
-test('new proposal wizard progresses through steps', async ({ page }) => {
+test('new proposal wizard gates on wallet connection', async ({ page }) => {
   await page.goto('/proposals/new');
   // Without a connected wallet, expect the "Connect wallet to continue" prompt.
   await expect(page.getByText(/Connect wallet/i)).toBeVisible();
