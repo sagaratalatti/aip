@@ -12,7 +12,7 @@ const Proposal = Type.Object({
   voteStart: Type.Number(),
   voteEnd: Type.Number(),
   eta: Type.Optional(Type.Number()),
-  stateCache: Type.Optional(Type.Number()),
+  stateCache: Type.Union([Type.Number(), Type.Null()]),
   template: Type.String(),
   templateData: Type.Optional(Type.Unknown()),
   txHash: Type.String(),
@@ -60,7 +60,15 @@ export async function proposalsRoutes(app: FastifyInstance) {
         .select('*', { count: 'exact' })
         .order('block_number', { ascending: false })
         .range(from, to);
-      if (request.query.state !== undefined) q = q.eq('state_cache', Number(request.query.state));
+      const s = request.query.state;
+      if (s !== undefined) {
+        if (s === 'open') q = q.is('state_cache', null);
+        else if (s === 'queued') q = q.eq('state_cache', 5);
+        else if (s === 'executed') q = q.eq('state_cache', 7);
+        else if (s === 'defeated') q = q.eq('state_cache', 3);
+        else if (s === 'canceled') q = q.eq('state_cache', 2);
+        else if (/^\d+$/.test(s)) q = q.eq('state_cache', Number(s));
+      }
       if (request.query.proposer) q = q.eq('proposer', request.query.proposer);
       const { data, count, error } = await q;
       if (error) throw new Error(`[dao-routes] select dao_proposals failed: ${error.message}`);
@@ -75,7 +83,7 @@ export async function proposalsRoutes(app: FastifyInstance) {
           voteStart: r.vote_start,
           voteEnd: r.vote_end,
           eta: r.eta ?? undefined,
-          stateCache: r.state_cache ?? undefined,
+          stateCache: r.state_cache ?? null,
           template: r.template,
           templateData: r.template_data ?? undefined,
           txHash: r.tx_hash,
@@ -114,7 +122,7 @@ export async function proposalsRoutes(app: FastifyInstance) {
         voteStart: data.vote_start,
         voteEnd: data.vote_end,
         eta: data.eta ?? undefined,
-        stateCache: data.state_cache ?? undefined,
+        stateCache: data.state_cache ?? null,
         template: data.template,
         templateData: data.template_data ?? undefined,
         txHash: data.tx_hash,
