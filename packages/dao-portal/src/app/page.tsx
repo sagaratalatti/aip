@@ -16,6 +16,7 @@ type Stats = { totalProposals: number; openProposals: number; councilSize: numbe
 
 export default function Home() {
   const { data, isLoading, isError } = useQuery({ queryKey: ['dao', 'stats'], queryFn: () => daoFetch<Stats>('/stats') });
+  const daoDeployed = Boolean(process.env.NEXT_PUBLIC_DAO_GOVERNOR_ADDRESS);
   const stats: Array<{ label: string; key: keyof Stats }> = [
     { label: 'Open proposals', key: 'openProposals' },
     { label: 'Total proposals', key: 'totalProposals' },
@@ -31,8 +32,27 @@ export default function Home() {
             Vote on proposals, resolve disputes, delegate voting power. All actions are on-chain.
           </motion.p>
           <motion.div variants={fadeInUp} className="mt-6 flex gap-3">
-            <Link href="/proposals"><Button>Browse proposals</Button></Link>
-            <Link href="/proposals/new"><Button variant="outline">Create proposal</Button></Link>
+            {daoDeployed ? (
+              <>
+                <Link href="/proposals"><Button>Browse proposals</Button></Link>
+                <Link href="/proposals/new"><Button variant="outline">Create proposal</Button></Link>
+              </>
+            ) : (
+              <>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span><Button disabled>Browse proposals</Button></span>
+                  </TooltipTrigger>
+                  <TooltipContent>Coming soon</TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span><Button variant="outline" disabled>Create proposal</Button></span>
+                  </TooltipTrigger>
+                  <TooltipContent>Coming soon</TooltipContent>
+                </Tooltip>
+              </>
+            )}
           </motion.div>
         </motion.section>
 
