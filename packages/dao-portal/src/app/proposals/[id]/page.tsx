@@ -18,7 +18,7 @@ import { daoFetch } from '@/lib/api';
 
 type Proposal = {
   id: string; proposer: string; description: string; targets: string[];
-  valuesWei: string[]; calldatas: string[]; stateCache?: number;
+  valuesWei: string[]; calldatas: string[]; stateCache: number | null;
   template: string; templateData?: unknown;
 };
 
