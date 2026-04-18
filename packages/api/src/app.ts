@@ -20,6 +20,8 @@ import { MpcService } from './services/MpcService.js';
 import { KycService } from './services/KycService.js';
 import { OnChainKYCService } from './services/OnChainKYCService.js';
 import { SessionRepository } from './repositories/SessionRepository.js';
+import { DaoIndexer } from './services/DaoIndexer.js';
+import { createPublicClient, http } from 'viem';
 import { agentRoutes } from './routes/v1/agents/index.js';
 import { authRoutes } from './routes/v1/auth/index.js';
 import { graphRoutes } from './routes/v1/graph/index.js';
@@ -43,6 +45,7 @@ declare module 'fastify' {
     kycService: KycService;
     onChainKycService: OnChainKYCService;
     kycContractAddress?: string;
+    daoIndexer?: DaoIndexer;
   }
 }
 
@@ -169,6 +172,29 @@ export async function buildApp(config: Env) {
   app.decorate('kycService', kycService);
   app.decorate('onChainKycService', onChainKycService);
   app.decorate('kycContractAddress', kycContractAddress);
+
+  // DAO Indexer (gated on DAO contract addresses being configured)
+  if (config.DAO_GOVERNOR_ADDRESS && config.DAO_TOKEN_ADDRESS && config.DAO_COUNCIL_ADDRESS) {
+    const daoPublicClient = createPublicClient({ transport: http(config.RPC_URL) });
+    const daoIndexer = new DaoIndexer({
+      publicClient: daoPublicClient,
+      supabase: getSupabase(config.SUPABASE_URL, config.SUPABASE_SERVICE_KEY),
+      governorAddress: config.DAO_GOVERNOR_ADDRESS as `0x${string}`,
+      tokenAddress: config.DAO_TOKEN_ADDRESS as `0x${string}`,
+      councilAddress: config.DAO_COUNCIL_ADDRESS as `0x${string}`,
+      knownAddresses: {
+        feeCollector: process.env.FEE_COLLECTOR_ADDRESS as any,
+        agentRank: process.env.AGENT_RANK_ADDRESS as any,
+        agentLifecycle: process.env.AGENT_LIFECYCLE_ADDRESS as any,
+        agentRegistry: process.env.AGENT_REGISTRY_ADDRESS as any,
+        governor: config.DAO_GOVERNOR_ADDRESS as `0x${string}`,
+      },
+      batchSize: config.DAO_INDEX_BATCH_SIZE,
+      reorgDepth: config.DAO_REORG_DEPTH,
+    });
+    void daoIndexer.start(config.DAO_INDEX_INTERVAL_MS);
+    app.decorate('daoIndexer', daoIndexer);
+  }
 
   // Register routes
   await app.register(agentRoutes, { prefix: '/v1/agents' });

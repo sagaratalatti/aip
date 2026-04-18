@@ -45,3 +45,42 @@ describe('DaoIndexer', () => {
     );
   });
 });
+
+describe('DaoIndexer council events', () => {
+  it('upserts a council_disputes row on DisputeOpened', async () => {
+    const upsert = vi.fn().mockResolvedValue({ error: null });
+    const supabase = { from: vi.fn().mockReturnValue({ upsert }) };
+    const decoded = {
+      eventName: 'DisputeOpened',
+      args: {
+        disputeId: 1n,
+        opener: '0xdef',
+        subject: '0xabc',
+        disputeType: 0,
+        bond: 10000n,
+      },
+    };
+    const indexer = new (await import('../../src/services/DaoIndexer.js')).DaoIndexer({
+      publicClient: {} as any,
+      supabase: supabase as any,
+      governorAddress: '0x1',
+      tokenAddress: '0x2',
+      councilAddress: '0x3',
+      knownAddresses: {},
+      batchSize: 500,
+      reorgDepth: 12,
+    });
+    await (indexer as any).handleCouncilDecoded(decoded, { timestamp: 1000n });
+    expect(supabase.from).toHaveBeenCalledWith('council_disputes');
+    expect(upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 1,
+        subject: '0xabc',
+        dispute_type: 0,
+        opener: '0xdef',
+        opened_at: new Date(1000 * 1000).toISOString(),
+      }),
+      { onConflict: 'id' }
+    );
+  });
+});
