@@ -10,6 +10,7 @@ import { ProposalStateBadge } from '@/components/proposal-state-badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Button } from '@/components/ui/button';
 import { truncateAddress } from '@/lib/utils';
 import { fadeInUp, staggerContainer } from '@/lib/animations';
 import { daoFetch } from '@/lib/api';
@@ -18,7 +19,7 @@ type Proposal = { id: string; description: string; proposer: string; stateCache:
 
 export default function ProposalsPage() {
   const [tab, setTab] = useState<string>('all');
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['dao', 'proposals', tab],
     queryFn: () => daoFetch<{ rows: Proposal[]; total: number }>(
       `/proposals?page=1&pageSize=50${tab !== 'all' ? `&state=${tab}` : ''}`,
@@ -43,7 +44,15 @@ export default function ProposalsPage() {
         </Tabs>
         <motion.div variants={staggerContainer} initial="hidden" animate="visible" className="mt-6 space-y-3">
           {isLoading && Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-20 w-full" />)}
-          {!isLoading && (data?.rows ?? []).map((p) => (
+          {isError && (
+            <Card>
+              <CardContent className="py-8 text-center">
+                <p className="text-muted-foreground mb-4">Couldn&apos;t load proposals</p>
+                <Button variant="ghost" onClick={() => refetch()}>Retry</Button>
+              </CardContent>
+            </Card>
+          )}
+          {!isLoading && !isError && (data?.rows ?? []).map((p) => (
             <motion.div key={p.id} variants={fadeInUp}>
               <Link href={`/proposals/${p.id}`}>
                 <Card className="hover:border-primary transition-colors">
@@ -60,10 +69,10 @@ export default function ProposalsPage() {
               </Link>
             </motion.div>
           ))}
-          {!isLoading && (data?.rows ?? []).length === 0 && (
+          {!isLoading && !isError && (data?.rows ?? []).length === 0 && (
             <Card><CardContent className="py-10 text-center text-muted-foreground">No proposals yet</CardContent></Card>
           )}
-          {!isLoading && data && data.total > data.rows.length && (
+          {!isLoading && !isError && data && data.total > data.rows.length && (
             <p className="text-sm text-muted-foreground text-center pt-2">
               Showing {data.rows.length} of {data.total}
             </p>
