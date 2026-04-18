@@ -1,7 +1,7 @@
 // packages/dao-portal/src/lib/wagmi.ts
 import { getDefaultConfig } from '@rainbow-me/rainbowkit';
 import { http } from 'viem';
-import { activeChain, rpcUrl } from './chains.js';
+import { activeChain, rpcUrl } from './chains';
 
 export const wagmiConfig = getDefaultConfig({
   appName: 'AIP DAO',
