@@ -16,25 +16,8 @@ vi.mock('../../src/config/database.js', () => {
 });
 
 // Stub Redis — ioredis would otherwise linger on process.
-vi.mock('../../src/config/redis.js', () => {
-  const fakeRedis: Record<string, any> = {
-    call: vi.fn(),
-    quit: vi.fn().mockResolvedValue(undefined),
-    on: vi.fn(),
-    once: vi.fn(),
-    status: 'ready',
-  };
-  fakeRedis.defineCommand = vi.fn((name: string) => {
-    fakeRedis[name] = vi.fn((...args: any[]) => {
-      const cb = args[args.length - 1];
-      if (typeof cb === 'function') cb(null, [1, 60000]);
-    });
-  });
-  return {
-    getRedis: vi.fn().mockReturnValue(fakeRedis),
-    closeRedis: vi.fn().mockResolvedValue(undefined),
-  };
-});
+import { mockRedis } from '../helpers/mockRedis.js';
+mockRedis();
 
 import { buildTestApp } from '../helpers/buildTestApp.js';
 
