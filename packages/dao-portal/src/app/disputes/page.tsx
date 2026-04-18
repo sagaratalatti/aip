@@ -16,7 +16,7 @@ type Dispute = { id: number; subject: string; dispute_type: number; opener: stri
 
 export default function DisputesPage() {
   const [tab, setTab] = useState<'open' | 'resolved'>('open');
-  const { data } = useQuery({
+  const { data, isLoading, error } = useQuery({
     queryKey: ['dao', 'disputes', tab],
     queryFn: () => daoFetch<{ rows: Dispute[] }>(`/disputes?state=${tab}`),
   });
@@ -31,11 +31,16 @@ export default function DisputesPage() {
         <Tabs value={tab} onValueChange={(v) => setTab(v as 'open' | 'resolved')}>
           <TabsList><TabsTrigger value="open">Open</TabsTrigger><TabsTrigger value="resolved">Resolved</TabsTrigger></TabsList>
         </Tabs>
+        {isLoading && <p className="mt-6 text-sm text-muted-foreground">Loading disputes…</p>}
+        {error && <p className="mt-6 text-sm text-destructive">Failed to load disputes.</p>}
+        {!isLoading && !error && data?.rows?.length === 0 && (
+          <p className="mt-6 text-sm text-muted-foreground">No {tab} disputes.</p>
+        )}
         <motion.div variants={staggerContainer} initial="hidden" animate="visible" className="mt-6 space-y-3">
           {(data?.rows ?? []).map((d) => (
             <motion.div key={d.id} variants={fadeInUp}>
               <Link href={`/disputes/${d.id}`}>
-                <Card className="hover:border-primary">
+                <Card className="hover:border-primary focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   <CardContent className="py-4 flex items-center justify-between">
                     <div>
                       <div className="font-medium">Dispute #{d.id} · <Badge variant="outline">{TYPE_LABEL[d.dispute_type] ?? 'Unknown'}</Badge></div>

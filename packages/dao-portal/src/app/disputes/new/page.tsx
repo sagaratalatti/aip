@@ -8,7 +8,6 @@ import { Nav } from '@/components/nav';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
-import { Textarea } from '@/components/ui/textarea';
 import { AgentPicker } from '@/components/agent-picker';
 
 const COUNCIL = process.env.NEXT_PUBLIC_DAO_COUNCIL_ADDRESS as `0x${string}`;
@@ -19,9 +18,9 @@ export default function NewDispute() {
   const { writeContractAsync, isPending } = useWriteContract();
   const [subject, setSubject] = useState<string>();
   const [type, setType] = useState(0);
-  const [evidence, setEvidence] = useState('');
 
   const submit = async () => {
+    if (!COUNCIL) return toast.error('Council address not configured');
     if (!subject) return toast.error('Pick subject agent');
     if (!/^0x[a-fA-F0-9]{64}$/.test(subject)) return toast.error('Invalid subject fingerprint');
     try {
@@ -54,14 +53,7 @@ export default function NewDispute() {
             </Select>
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader><CardTitle>Evidence URI (optional)</CardTitle></CardHeader>
-          <CardContent>
-            <Textarea placeholder="ipfs://… or https://…" value={evidence} onChange={(e) => setEvidence(e.target.value)} />
-            <p className="text-xs text-muted-foreground mt-2">Evidence URI is passed via the next transaction if the contract requires it.</p>
-          </CardContent>
-        </Card>
-        <Button onClick={submit} disabled={isPending}>Submit</Button>
+        <Button onClick={submit} disabled={isPending || !subject}>Submit</Button>
       </main>
     </>
   );
