@@ -27,6 +27,7 @@ export async function disputesRoutes(app: FastifyInstance) {
         .order('opened_at', { ascending: false })
         .range(from, to);
       if (request.query.state === 'open') q = q.is('resolved_at', null);
+      // PostgREST 3-arg form: negates the 'is' operator → SQL "resolved_at IS NOT NULL".
       if (request.query.state === 'resolved') q = q.not('resolved_at', 'is', null);
       const { data, count, error } = await q;
       if (error) throw new Error(`[dao-routes] select council_disputes failed: ${error.message}`);
