@@ -13,7 +13,10 @@ export function useProposalVotes(id: bigint) {
 }
 export function useHasVoted(id: bigint, voter?: Address) {
   return useReadContract({
-    abi: AIPGovernorABI, address: GOV, functionName: 'hasVoted', args: [id, voter!],
+    abi: AIPGovernorABI,
+    address: GOV,
+    functionName: 'hasVoted',
+    args: voter ? [id, voter] : undefined,
     query: { enabled: !!voter },
   });
 }

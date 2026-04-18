@@ -1,6 +1,8 @@
 'use client';
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { useAccount, useWriteContract } from 'wagmi';
+import { useAccount, useWriteContract, useWaitForTransactionReceipt } from 'wagmi';
+import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { AIPGovernorABI } from '@aip/shared';
 import { Button } from './ui/button';
@@ -13,12 +15,26 @@ export function VotePanel({ proposalId }: { proposalId: bigint }) {
   const state = useProposalState(proposalId);
   const voted = useHasVoted(proposalId, address);
   const { writeContractAsync, isPending } = useWriteContract();
+  const queryClient = useQueryClient();
+  const [pendingHash, setPendingHash] = useState<`0x${string}` | undefined>();
+  const receipt = useWaitForTransactionReceipt({ hash: pendingHash });
+
+  useEffect(() => {
+    if (receipt.isSuccess && pendingHash) {
+      toast.success('Vote confirmed');
+      state.refetch();
+      voted.refetch();
+      queryClient.invalidateQueries({ queryKey: ['dao', 'proposal', proposalId.toString(), 'votes'] });
+      setPendingHash(undefined);
+    }
+  }, [receipt.isSuccess, pendingHash, proposalId, queryClient, state, voted]);
 
   const castVote = async (support: 0 | 1 | 2) => {
     try {
       const hash = await writeContractAsync({
         abi: AIPGovernorABI, address: GOV, functionName: 'castVote', args: [proposalId, support],
       });
+      setPendingHash(hash);
       toast.success(`Vote submitted: ${hash.slice(0, 10)}…`);
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : 'Vote failed');

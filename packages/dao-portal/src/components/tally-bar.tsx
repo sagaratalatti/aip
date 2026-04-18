@@ -16,7 +16,14 @@ export function TallyBar({ forVotes, against, abstain }: { forVotes: bigint; aga
             <span>{row.label}</span>
             <span className="text-muted-foreground">{pct(row.n).toFixed(1)}%</span>
           </div>
-          <div className="h-2 bg-muted rounded overflow-hidden">
+          <div
+            className="h-2 bg-muted rounded overflow-hidden"
+            role="progressbar"
+            aria-valuenow={Math.round(pct(row.n))}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label={`${row.label} votes: ${pct(row.n).toFixed(1)}%`}
+          >
             <motion.div
               className={`${row.color} h-full`}
               initial={{ width: 0 }}

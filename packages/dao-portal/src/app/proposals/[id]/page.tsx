@@ -1,4 +1,5 @@
 'use client';
+import { useMemo } from 'react';
 import { useParams } from 'next/navigation';
 import { motion } from 'framer-motion';
 import ReactMarkdown from 'react-markdown';
@@ -22,12 +23,32 @@ type Proposal = {
 };
 
 export default function ProposalDetail() {
-  const { id } = useParams<{ id: string }>();
-  const { data, isLoading } = useQuery({
+  const rawId = useParams<{ id: string }>().id;
+  const id = typeof rawId === 'string' ? rawId : '';
+  const proposalBig = useMemo(() => {
+    try { return id && /^\d+$/.test(id) ? BigInt(id) : null; } catch { return null; }
+  }, [id]);
+
+  if (!proposalBig) {
+    return (
+      <>
+        <Nav />
+        <main className="mx-auto max-w-5xl px-6 py-8">
+          <Card><CardContent className="py-6 text-sm text-muted-foreground">Invalid proposal id.</CardContent></Card>
+        </main>
+      </>
+    );
+  }
+
+  return <ProposalDetailInner id={id} proposalBig={proposalBig} />;
+}
+
+function ProposalDetailInner({ id, proposalBig }: { id: string; proposalBig: bigint }) {
+  const { data, isLoading, isError } = useQuery({
     queryKey: ['dao', 'proposal', id],
     queryFn: () => daoFetch<Proposal>(`/proposals/${id}`),
   });
-  const votes = useProposalVotes(BigInt(id));
+  const votes = useProposalVotes(proposalBig);
   const [against, forVotes, abstain] = (votes.data ?? [0n, 0n, 0n]) as readonly [bigint, bigint, bigint];
 
   return (
@@ -35,13 +56,15 @@ export default function ProposalDetail() {
       <Nav />
       <main className="mx-auto max-w-5xl px-6 py-8 grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-8">
         <motion.div variants={fadeInUp} initial="hidden" animate="visible">
-          {isLoading ? <Skeleton className="h-64 w-full" /> : data && (
+          {isLoading ? <Skeleton className="h-64 w-full" />
+            : isError ? <Card><CardContent className="py-6 text-sm text-destructive">Failed to load proposal.</CardContent></Card>
+            : data && (
             <>
               <div className="flex items-center gap-3 mb-2">
                 <ProposalStateBadge state={data.stateCache} />
                 <span className="font-mono text-xs text-muted-foreground">#{data.id.slice(-8)}</span>
               </div>
-              <h1 className="text-3xl font-bold mb-1">{data.description.split('\n')[0]}</h1>
+              <h1 className="text-3xl font-bold mb-1">{data.description.split('\n')[0] || `Proposal #${data.id.slice(-8)}`}</h1>
               <div className="text-sm text-muted-foreground mb-6">Proposed by {truncateAddress(data.proposer)}</div>
               <Tabs defaultValue="overview">
                 <TabsList>
@@ -53,15 +76,17 @@ export default function ProposalDetail() {
                   <ReactMarkdown>{data.description}</ReactMarkdown>
                 </TabsContent>
                 <TabsContent value="actions" className="pt-4 space-y-3">
-                  {data.targets.map((t, i) => (
-                    <Card key={i}>
-                      <CardContent className="py-3 text-sm">
-                        <div><span className="text-muted-foreground">target</span>: <span className="font-mono">{t}</span></div>
-                        <div><span className="text-muted-foreground">value</span>: {data.valuesWei[i]}</div>
-                        <div className="truncate"><span className="text-muted-foreground">calldata</span>: <span className="font-mono text-xs">{data.calldatas[i]}</span></div>
-                      </CardContent>
-                    </Card>
-                  ))}
+                  {data.targets.length === 0
+                    ? <div className="text-sm text-muted-foreground">No on-chain actions.</div>
+                    : data.targets.map((t, i) => (
+                      <Card key={i}>
+                        <CardContent className="py-3 text-sm">
+                          <div><span className="text-muted-foreground">target</span>: <span className="font-mono">{t}</span></div>
+                          <div><span className="text-muted-foreground">value</span>: {data.valuesWei[i]}</div>
+                          <div className="truncate"><span className="text-muted-foreground">calldata</span>: <span className="font-mono text-xs">{data.calldatas[i]}</span></div>
+                        </CardContent>
+                      </Card>
+                    ))}
                 </TabsContent>
                 <TabsContent value="votes" className="pt-4">
                   <VotesList proposalId={id} />
@@ -73,11 +98,15 @@ export default function ProposalDetail() {
         <aside className="space-y-4">
           <Card>
             <CardHeader><CardTitle>Tally</CardTitle></CardHeader>
-            <CardContent><TallyBar forVotes={forVotes} against={against} abstain={abstain} /></CardContent>
+            <CardContent>
+              {votes.isLoading && !votes.data
+                ? <Skeleton className="h-24 w-full" />
+                : <TallyBar forVotes={forVotes} against={against} abstain={abstain} />}
+            </CardContent>
           </Card>
           <Card>
             <CardHeader><CardTitle>Your vote</CardTitle></CardHeader>
-            <CardContent><VotePanel proposalId={BigInt(id)} /></CardContent>
+            <CardContent><VotePanel proposalId={proposalBig} /></CardContent>
           </Card>
         </aside>
       </main>
@@ -86,13 +115,17 @@ export default function ProposalDetail() {
 }
 
 function VotesList({ proposalId }: { proposalId: string }) {
-  const { data } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ['dao', 'proposal', proposalId, 'votes'],
     queryFn: () => daoFetch<{ rows: Array<{ voter: string; support: number; weight: string; reason?: string }> }>(`/proposals/${proposalId}/votes`),
   });
+  if (isLoading) return <Skeleton className="h-16 w-full" />;
+  if (isError) return <div className="text-sm text-destructive">Failed to load votes.</div>;
+  const rows = data?.rows ?? [];
+  if (rows.length === 0) return <div className="text-sm text-muted-foreground">No votes yet.</div>;
   return (
     <div className="space-y-2">
-      {(data?.rows ?? []).map((v) => (
+      {rows.map((v) => (
         <div key={v.voter} className="flex items-center justify-between text-sm border border-border rounded px-3 py-2">
           <span className="font-mono">{truncateAddress(v.voter)}</span>
           <span className={v.support === 1 ? 'text-green-500' : v.support === 0 ? 'text-red-500' : 'text-muted-foreground'}>
