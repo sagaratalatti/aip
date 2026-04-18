@@ -63,6 +63,11 @@ export default function ProposalsPage() {
           {!isLoading && (data?.rows ?? []).length === 0 && (
             <Card><CardContent className="py-10 text-center text-muted-foreground">No proposals yet</CardContent></Card>
           )}
+          {!isLoading && data && data.total > data.rows.length && (
+            <p className="text-sm text-muted-foreground text-center pt-2">
+              Showing {data.rows.length} of {data.total}
+            </p>
+          )}
         </motion.div>
       </main>
       <IndexerHealth />
