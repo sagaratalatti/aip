@@ -38,24 +38,32 @@ export class DaoIndexer {
   }
 
   private async indexStream(stream: DaoIndexerStream, head: bigint): Promise<void> {
-    const { data } = await this.opts.supabase
+    const { data, error: selectError } = await this.opts.supabase
       .from('dao_indexer_state')
       .select('last_block')
       .eq('stream', stream)
       .single();
+    if (selectError) {
+      throw new Error(`[dao-indexer] select failed for stream ${stream}: ${selectError.message}`);
+    }
     const last = BigInt(data?.last_block ?? 0);
-    const reorgFrom = head - BigInt(this.opts.reorgDepth) > last ? last + 1n : head - BigInt(this.opts.reorgDepth);
-    const fromBlock = reorgFrom;
+    const reorgSafe = head > BigInt(this.opts.reorgDepth)
+      ? head - BigInt(this.opts.reorgDepth)
+      : 0n;
+    const fromBlock = reorgSafe > last ? last + 1n : reorgSafe;
     const toBlock = fromBlock + BigInt(this.opts.batchSize) > head ? head : fromBlock + BigInt(this.opts.batchSize);
     if (toBlock < fromBlock) return;
     const address = this.addressFor(stream);
     const logs = await this.opts.publicClient.getLogs({ address, fromBlock, toBlock });
     await this.processLogs(stream, logs);
-    await this.opts.supabase.from('dao_indexer_state').upsert({
+    const { error: upsertError } = await this.opts.supabase.from('dao_indexer_state').upsert({
       stream,
       last_block: Number(toBlock),
       updated_at: new Date().toISOString(),
     });
+    if (upsertError) {
+      throw new Error(`[dao-indexer] upsert failed for stream ${stream}: ${upsertError.message}`);
+    }
   }
 
   private addressFor(stream: DaoIndexerStream): Address {
