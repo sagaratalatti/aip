@@ -26,6 +26,7 @@ import { agentRoutes } from './routes/v1/agents/index.js';
 import { authRoutes } from './routes/v1/auth/index.js';
 import { graphRoutes } from './routes/v1/graph/index.js';
 import { kycRoutes } from './routes/v1/kyc/index.js';
+import { daoRoutes } from './routes/v1/dao/index.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { registerSecurityHeaders } from './middleware/securityHeaders.js';
 import { registerRequestId } from './middleware/requestId.js';
@@ -201,6 +202,7 @@ export async function buildApp(config: Env) {
   await app.register(authRoutes, { prefix: '/v1/auth' });
   await app.register(graphRoutes, { prefix: '/v1/graph' });
   await app.register(kycRoutes, { prefix: '/v1/kyc' });
+  await app.register(daoRoutes, { prefix: '/v1/dao' });
 
   // Health check
   app.get('/health', async () => ({ status: 'ok', timestamp: new Date().toISOString() }));
