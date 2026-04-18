@@ -77,11 +77,11 @@ New migration `packages/api/migrations/010_governance.sql` adds the following ta
 One row per proposal.
 
 ```sql
-id               BIGINT PRIMARY KEY,         -- numeric proposal ID from Governor
+id               NUMERIC(78,0) PRIMARY KEY,         -- numeric proposal ID from Governor
 proposer         TEXT NOT NULL,
 description      TEXT NOT NULL,              -- full markdown from event (inline, not IPFS)
 targets          TEXT[] NOT NULL,
-values_wei       NUMERIC[] NOT NULL,         -- 'values' is reserved in SQL; use values_wei
+values_wei       NUMERIC(78,0)[] NOT NULL,         -- 'values' is reserved in SQL; use values_wei
 calldatas        TEXT[] NOT NULL,            -- hex-encoded
 vote_start       BIGINT NOT NULL,
 vote_end         BIGINT NOT NULL,
@@ -100,10 +100,10 @@ created_at       TIMESTAMPTZ NOT NULL
 One row per `VoteCast` / `VoteCastWithParams`.
 
 ```sql
-proposal_id   BIGINT NOT NULL REFERENCES dao_proposals(id),
+proposal_id   NUMERIC(78,0) NOT NULL REFERENCES dao_proposals(id),
 voter         TEXT NOT NULL,
 support       SMALLINT NOT NULL,             -- 0=against, 1=for, 2=abstain
-weight        NUMERIC NOT NULL,              -- voting power in wei
+weight        NUMERIC(78,0) NOT NULL,              -- voting power in wei
 reason        TEXT,
 tx_hash       TEXT NOT NULL,
 block_number  BIGINT NOT NULL,
@@ -139,13 +139,13 @@ From `DisputeOpened` / `DisputeResolved` / `EmergencyRatified` / `EmergencyRever
 ```sql
 id              BIGINT PRIMARY KEY,
 subject         TEXT NOT NULL,               -- agent fingerprint being disputed
-dispute_type    SMALLINT NOT NULL,           -- enum from contract
+dispute_type    SMALLINT NOT NULL,           -- 0=AgentSuspension, 1=MachineBan (IDisputeCouncil.DisputeType)
 opener          TEXT NOT NULL,
 evidence_uri    TEXT,
 is_emergency    BOOLEAN NOT NULL DEFAULT false,
 opened_at       TIMESTAMPTZ NOT NULL,
 resolved_at     TIMESTAMPTZ,
-outcome         SMALLINT                     -- pending/upheld/dismissed (per contract enum)
+outcome         SMALLINT                     -- NULL while open; 0=Open, 1=Approved, 2=Rejected, 3=Appealed (IDisputeCouncil.DisputeStatus)
 ```
 
 ### `council_dispute_votes`
