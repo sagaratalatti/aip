@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
@@ -16,13 +17,32 @@ type Account = {
 };
 
 export default function AccountPage() {
-  const { addr } = useParams<{ addr: string }>();
-  const { data } = useQuery({ queryKey: ['dao', 'account', addr], queryFn: () => daoFetch<Account>(`/accounts/${addr}`) });
+  const { addr = '' } = useParams<{ addr: string }>();
+  const validAddr = /^0x[a-fA-F0-9]{40}$/.test(addr);
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['dao', 'account', addr],
+    queryFn: () => daoFetch<Account>(`/accounts/${addr}`),
+    enabled: validAddr,
+  });
+
+  if (!validAddr) {
+    return (
+      <>
+        <Nav />
+        <main className="mx-auto max-w-3xl px-6 py-8">
+          <p className="text-destructive">Invalid address.</p>
+        </main>
+      </>
+    );
+  }
+
   return (
     <>
       <Nav />
       <main className="mx-auto max-w-3xl px-6 py-8 space-y-6">
         <h1 className="text-3xl font-bold font-mono">{truncateAddress(addr)}</h1>
+        {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
+        {error && <p className="text-sm text-destructive">Failed to load.</p>}
         {data?.councilMember && (
           <motion.div variants={fadeInUp} initial="hidden" animate="visible">
             <Card>
@@ -35,7 +55,7 @@ export default function AccountPage() {
           <CardHeader><CardTitle>Proposals ({data?.proposals.length ?? 0})</CardTitle></CardHeader>
           <CardContent className="space-y-1 text-sm">
             {(data?.proposals ?? []).map((p) => (
-              <a key={p.id} href={`/proposals/${p.id}`} className="block hover:text-primary truncate">{p.description.split('\n')[0]}</a>
+              <Link key={p.id} href={`/proposals/${p.id}`} className="block hover:text-primary truncate">{p.description.split('\n')[0]}</Link>
             ))}
           </CardContent>
         </Card>
@@ -44,7 +64,7 @@ export default function AccountPage() {
           <CardContent className="space-y-1 text-sm">
             {(data?.votes ?? []).map((v) => (
               <div key={v.proposal_id}>
-                <a href={`/proposals/${v.proposal_id}`} className="hover:text-primary">Proposal #{v.proposal_id.slice(-8)}</a> — {['Against','For','Abstain'][v.support]}
+                <Link href={`/proposals/${v.proposal_id}`} className="hover:text-primary">Proposal #{v.proposal_id.slice(-8)}</Link> — {['Against','For','Abstain'][v.support]}
               </div>
             ))}
           </CardContent>

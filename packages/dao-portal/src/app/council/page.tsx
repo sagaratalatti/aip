@@ -11,12 +11,14 @@ import { daoFetch } from '@/lib/api';
 type Member = { address: string; agent_fingerprint: string; elected_at: string; removed_at?: string; removal_reason?: string };
 
 export default function CouncilPage() {
-  const { data } = useQuery({ queryKey: ['dao', 'council'], queryFn: () => daoFetch<{ rows: Member[] }>('/council/members') });
+  const { data, isLoading, error } = useQuery({ queryKey: ['dao', 'council'], queryFn: () => daoFetch<{ rows: Member[] }>('/council/members') });
   return (
     <>
       <Nav />
       <main className="mx-auto max-w-5xl px-6 py-8">
         <h1 className="text-3xl font-bold mb-6">Dispute Council</h1>
+        {isLoading && <p className="text-sm text-muted-foreground mb-4">Loading…</p>}
+        {error && <p className="text-sm text-destructive mb-4">Failed to load.</p>}
         <motion.div variants={staggerContainer} initial="hidden" animate="visible" className="space-y-2">
           {(data?.rows ?? []).map((m) => (
             <motion.div key={m.address} variants={fadeInUp}>
