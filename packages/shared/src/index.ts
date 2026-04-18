@@ -18,3 +18,6 @@ export * from './utils/did.js';
 
 // Errors
 export * from './errors/codes.js';
+
+// ABIs
+export * from './abis/index.js';
