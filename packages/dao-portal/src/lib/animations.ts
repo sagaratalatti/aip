@@ -13,5 +13,3 @@ export const pulse: Variants = {
   idle: { scale: 1 },
   active: { scale: [1, 1.05, 1], transition: { duration: 1.6, repeat: Infinity } },
 };
-export const countUp = (from: number, to: number) =>
-  ({ initial: { innerText: from }, animate: { innerText: to, transition: { duration: 0.8 } } });
