@@ -174,7 +174,7 @@ export class DaoIndexer {
     }
   }
 
-  private async handleCouncilDecoded(d: any, block: any): Promise<void> {
+  private async handleCouncilDecoded(d: any, block: { timestamp: bigint }): Promise<void> {
     const ts = new Date(Number(block.timestamp) * 1000).toISOString();
     switch (d.eventName) {
       case 'DisputeOpened': {
