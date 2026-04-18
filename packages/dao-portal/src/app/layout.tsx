@@ -8,6 +8,7 @@ export const metadata: Metadata = { title: 'AIP DAO', description: 'AIP governan
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
+    // Dark-only by design; theme toggle is out of scope.
     <html lang="en" className="dark">
       <body className="min-h-screen bg-background text-foreground antialiased">
         <Providers>{children}</Providers>
