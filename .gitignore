@@ -51,6 +51,7 @@ Thumbs.db
 # AI
 .claude/
 .wolf/
+.docs/
 
 #workflows
 .github/
